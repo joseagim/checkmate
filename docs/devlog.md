@@ -15,10 +15,25 @@ One entry per work session, most recent first. It is the raw material for the th
 
 ---
 
+## 2026-12-27 · Planning · Requirements 2.2
+**Done:** changed the backend from Spring Boot to Python and FastAPI before writing any code. Added the `security` agent, the CI security job and the attack scenarios of item 21. Agents now read the requirements by sections and each one has its model. Updated README, AGENTS.md, CLAUDE.md, the agents and the skills. The author reviewed the features and added undo in trainer mode, and assisted games no longer feed the mistake bank.
+**Problems:** none. python-chess was tried with a fake engine: it does the UCI handshake, restores options after each use, reads standard error and detects illegal positions. The licences of every backend dependency were read from the installed packages.
+**Decisions:** D-41 to D-46 in [decisions.md](decisions.md).
+**AI:** planning chat in Claude compared the backend options and updated the documents; the author decided.
+**Next:** item 4 (backend base project).
+
+## 2026-11-10 · AI workspace · Plan item 10
+**Done:** wrote `CLAUDE.md` (imports `AGENTS.md`), the final `AGENTS.md`, eight agents in `.claude/agents/` (frontend, backend, tester, reviewer, engine-mentor, devops, docs, design), five skills in `.claude/skills/` (requirements-change, session-close, uci, api-conventions, stitch-prompts) and `.claude/settings.json`, which denies edits under `engine/`, `git commit` and `git push`. Requirements 1.2.
+**Problems:** the 1.1 edits of the requirements, decisions and devlog were lost before the commit (probably overwritten by files still open in the editor) and were written again.
+**Decisions:** D-40 in [decisions.md](decisions.md).
+**AI:** planning chat in Claude wrote the agent, skill and settings files, checked against the Claude Code documentation.
+**Verified (2026-12-27):** AC-INFRA-02 in VS Code: agents and skills listed; editing `engine/`, writing there with a shell redirection, `git commit` and `git push` were all denied by the permission rules.
+**Next:** item 4 (backend base project).
+
 ## 2026-11-10 · Planning · Requirements 1.0
-**Done:** consolidated the documentation into `requirements.md` 1.0 (baseline), merging and removing `roadmap.md`, `architecture.md`, `ai-usage.md` and `third-party-licenses.md`. Reviewed every feature with the author and closed all open questions of the 0.1 draft. Added guest access, Spanish and English interface, ten bot levels, three ratings with calibration, server-side analysis with move classification, mistake bank, online play by invitation, statistics with recommendations, CI and the agent-based workflow. New plan with 39 items. Interim `AGENTS.md`.
+**Done:** consolidated the documentation into `requirements.md` 1.0 (baseline), merging and removing `roadmap.md`, `architecture.md`, `ai-usage.md` and `third-party-licenses.md`. Reviewed every feature with the author and closed all open questions of the 0.1 draft. Added guest access, Spanish and English interface, ten bot levels, three ratings with calibration, server-side analysis with move classification, mistake bank, online play by invitation, statistics with recommendations, CI and the agent-based workflow. New plan with 39 items. Interim `AGENTS.md`. Version 1.1 added board themes and piece sets (D-39).
 **Problems:** none. The licences of chess.js (BSD-2-Clause), react-chessboard (MIT), chesslib (Apache-2.0) and the Lichess datasets (CC0) were checked.
-**Decisions:** D-18 to D-38 in [decisions.md](decisions.md).
+**Decisions:** D-18 to D-39 in [decisions.md](decisions.md).
 **AI:** planning chat in Claude (requirements, decisions and documentation drafted with the AI and approved by the author).
 **Next:** item 10 (AI workspace: agents and skills), then item 4 (backend base project).
 

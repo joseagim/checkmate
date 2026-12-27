@@ -9,13 +9,17 @@ dist/
 *.local
 npm-debug.log*
 
-# Backend (Java / Maven / Gradle)
-target/
+# Backend (Python)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
 build/
-.gradle/
-*.class
+*.egg-info/
 *.log
-HELP.md
 
 # Custom engine (C++)
 engine/build/

@@ -28,8 +28,8 @@ Under development, **initial phase**: checking end to end that the browser, the 
 | Layer | Technology |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS, react-chessboard, chess.js |
-| Backend | Java 21, Spring Boot (Security with JWT, Data JPA, WebSocket), chesslib |
-| Database | PostgreSQL with Flyway |
+| Backend | Python, FastAPI, SQLAlchemy, python-chess |
+| Database | PostgreSQL with Alembic |
 | Engines | Stockfish and a custom C++ engine, both as external processes over UCI |
 | Infrastructure | Docker Compose, GitHub Actions |
 

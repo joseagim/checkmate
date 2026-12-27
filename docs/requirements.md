@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 1.0 (baseline), 2026-11-10.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.2, 2026-12-27.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -117,7 +117,8 @@ External references:
 - Stockfish and its UCI options: <https://github.com/official-stockfish/Stockfish>
 - chess.js: <https://github.com/jhlywa/chess.js>
 - react-chessboard: <https://github.com/Clariity/react-chessboard>
-- chesslib: <https://github.com/bhlangonijr/chesslib>
+- python-chess: <https://github.com/niklasf/python-chess>
+- FastAPI: <https://fastapi.tiangolo.com/>
 - Lichess open database (puzzles, CC0): <https://database.lichess.org/>
 - Lichess opening names (CC0): <https://github.com/lichess-org/chess-openings>
 - Lichess accuracy formulas: <https://lichess.org/page/accuracy>
@@ -178,12 +179,12 @@ Access by feature:
 | Online play | No | Yes |
 | Games in progress | No | Yes |
 | Show mode | No | Yes |
-| Language and theme selector | Yes | Yes |
+| Language, theme, board and piece selectors | Yes | Yes |
 
 ### 2.4 Operating environment
 
 - **Browsers.** Current Chrome, Edge and Firefox on desktop (Must); the same browsers on mobile phones (Should).
-- **Development.** Windows 11 with PowerShell and Docker Desktop. JDK 24 installed, project target Java 21. Node `^20.19.0` or `>=22.12.0`. Everything runs with `docker compose up` (NFR-DEP-01).
+- **Development.** Windows 11 with PowerShell and Docker Desktop. Python 3.13 and its packages are managed with `uv`, which installs that Python version by itself. Node `^20.19.0` or `>=22.12.0`. Everything runs with `docker compose up` (NFR-DEP-01).
 - **Production.** The frontend is deployed on Vercel with the author's domain managed in Cloudflare. The backend and the database are deployed when the demo needs them; the host is chosen then (D-29). The requirements keep the backend portable to any host that runs a Linux x86-64 container (NFR-DEP).
 - **Ports in development.** Frontend 5173, backend 8080, database 5432 inside the Compose network only.
 
@@ -193,7 +194,7 @@ Access by feature:
 |---|---|---|
 | CON-01 | Final Degree Project with a single developer; defence in June 2027. Safe, simple choices beat clever ones. | |
 | CON-02 | One repository with `frontend/`, `backend/` and `engine/`. | D-01 |
-| CON-03 | Fixed stack ([section 11.4](#114-technology-and-versions)). It is not changed without the author's agreement. | D-02, D-03, D-07, D-17 |
+| CON-03 | Fixed stack ([section 11.4](#114-technology-and-versions)). It is not changed without the author's agreement. | D-03, D-07, D-17, D-41 |
 | CON-04 | Engines run only as external processes over UCI, never linked into the backend. | D-04 |
 | CON-05 | Stockfish is compiled from the official source inside the backend Dockerfile; neither its source nor its binaries are stored in the repository. | D-05 |
 | CON-06 | The project is GPL v3. Every third-party component must have a compatible licence ([section 11.5](#115-dependencies-and-licences)). | D-10 |
@@ -224,7 +225,7 @@ Access by feature:
 | UC-02 | Guest | Review the game just played | At the end of a guest game, presses "Review". If the daily review is still available, sees the analysis; otherwise is invited to register. | FR-ACC-11, FR-REV |
 | UC-03 | Guest | Register and log in | Registers with username and password, is logged in, and lands on the home screen. | FR-ACC-01 to FR-ACC-06 |
 | UC-04 | Player | Calibrate the bot rating | Starts "Find my level", plays three games against levels chosen by the system, gets an initial bot rating and a recommended level. | FR-RAT-03 to FR-RAT-06 |
-| UC-05 | Player | Play with the trainer | Starts a game against a bot with trainer mode on, turns on the help they want, plays, and sees the game stored as assisted. | FR-PLAY, FR-TRN |
+| UC-05 | Player | Play with the trainer | Starts a game against a bot with trainer mode on, turns on the help they want, plays, takes back a move to try another, and sees the game stored as assisted. | FR-PLAY, FR-TRN |
 | UC-06 | Player | Review a game | Opens a finished game, or uploads a PGN. Moves through the game with the evaluation bar, the graph, the classification of each move and the best alternatives. | FR-ANA, FR-REV |
 | UC-07 | Player | Practise their mistakes | Opens "My mistakes", solves the positions that are due, sees the solution when failing, and watches positions move towards "mastered". | FR-MIS |
 | UC-08 | Player | Invite someone to an online game | Chooses time control, colour and rated or casual, shares the code or link, and the game starts when the other player joins. | FR-ONL-01 to FR-ONL-04 |
@@ -232,7 +233,7 @@ Access by feature:
 | UC-10 | Player | Follow progress | Opens statistics, filters by period and opponent, and follows the recommendations on the home screen. | FR-STAT |
 | UC-11 | Player | Resume a game | Opens "Games in progress" and continues a game against a bot where it was left. | FR-SAVE |
 | UC-12 | Player | Watch two engines | Chooses two bots, starts the game, pauses or changes the speed. | FR-SHOW |
-| UC-13 | Anyone | Change language or theme | Switches between Spanish and English, or light, dark and system theme, from the header. | FR-PREF |
+| UC-13 | Anyone | Change language, theme or board style | Switches between Spanish and English, light, dark and system theme, or the board and piece style, from the header or the board. | FR-PREF |
 | UC-14 | Player | Play the custom engine | Chooses the CheckMate engine as opponent. | FR-CEN-08 |
 
 Could use cases (if built): matchmaking by rating (FR-MM), Lichess puzzles by rating (FR-PUZ), endgame practice (FR-END), opening practice (FR-OPN).
@@ -245,7 +246,7 @@ Could use cases (if built): matchmaking by rating (FR-MM), Lichess puzzles by ra
 |---|---|---|---|
 | Initial phase (browser, backend and Stockfish end to end) | Must | 1 to 8 | [5.1](#51-initial-phase) |
 | AI workspace and CI | Must | 9, 10 | [12](#12-quality-assurance), [13](#13-ai-assisted-development) |
-| Design system and internationalisation | Must | 11, 12 | [6](#6-user-interface), [5.4](#54-language-and-theme) |
+| Design system, internationalisation and board styles | Must (board styles Should) | 11, 12 | [6](#6-user-interface), [5.4](#54-language-theme-and-board-style) |
 | Accounts, guests and database | Must | 13 | [5.3](#53-accounts-and-access), [9](#9-data-model) |
 | Engine service | Must | 5, 6, 14, 16 | [5.2](#52-engine-service) |
 | Play against the bot | Must | 14 | [5.5](#55-play-against-the-bot) |
@@ -295,18 +296,18 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-ENG-01 | The backend keeps pools of long-lived engine processes that are not closed between requests. Each use takes a process from a pool and returns it when done. | Must | 6 |
 | FR-ENG-02 | There are two pools per engine: the interactive pool (bot moves, trainer) and the analysis pool (FR-ANA). Sizes: `engine.pool.interactive-size` (1) and `engine.pool.analysis-size` (1). Analysis never takes processes from the interactive pool, so playing is never slowed down by analysis. The analysis pool is created in item 16. | Must | 6, 16 |
 | FR-ENG-03 | More capacity is obtained by more processes, never by more threads per process. | Must | 6 |
-| FR-ENG-04 | When a process starts, the backend sends `uci` and waits for `uciok`, sets `Threads=1` and `Hash=64`, sends `isready` and waits for `readyok`. Only then does the process join its pool. | Must | 6 |
-| FR-ENG-05 | Before each use, the backend sets every option that use needs (level options, `MultiPV`), because a process keeps the options of its previous use. | Must | 6 |
+| FR-ENG-04 | When a process starts, the backend opens it with python-chess (`chess.engine.popen_uci`), which does the UCI handshake, and sets `Threads=1` and `Hash=64`. Only when the engine is ready does the process join its pool. | Must | 6 |
+| FR-ENG-05 | Each use passes the options it needs (level options) and the number of lines (`multipv`) to the python-chess call, which restores the previous options for the next use. No use depends on options left by another. | Must | 6 |
 | FR-ENG-06 | Requests carry no engine state. Each search receives the full position (FEN); the backend keeps no game state inside engine processes. | Must | 6 |
-| FR-ENG-07 | A search sends `position fen <fen>` and `go movetime <ms>` and reads the output up to the `bestmove` line. | Must | 6 |
+| FR-ENG-07 | A search receives the validated position and a time limit (`chess.engine.Limit(time=...)`), which python-chess sends as `position` and `go movetime <ms>`, and ends with the engine's `bestmove`. | Must | 6 |
 | FR-ENG-08 | The backend waits for `bestmove` at most `movetime` plus `engine.timeout-margin-ms` (2000). | Must | 6 |
 | FR-ENG-09 | If a process closes or does not answer in time, the backend discards it, starts a new one and repeats the request up to `engine.retries` (1) times. If it still fails, the API answers 503 `ENGINE_UNAVAILABLE` and the failure is logged. | Must | 6 |
-| FR-ENG-10 | The backend always drains the standard error of every process (for example with `redirectErrorStream(true)`). | Must | 6 |
+| FR-ENG-10 | The standard error of every process is always read, so that a full buffer never blocks the engine. python-chess does it; no engine process is started in any other way. | Must | 6 |
 | FR-ENG-11 | When the application stops, every engine process is shut down with `quit`, and killed if it does not exit within 2 s. | Must | 6 |
 | FR-ENG-12 | A move request takes a process for one search. An analysis keeps the same process for the whole game. | Must | 6, 16 |
-| FR-ENG-13 | The backend reads only the move after `bestmove` and ignores `ponder <move>`. `bestmove (none)` means there are no legal moves. | Must | 6 |
+| FR-ENG-13 | The backend uses only the best move and ignores the ponder move. Before searching it checks with python-chess whether the position has legal moves; if there are none, it answers without calling the engine. | Must | 6 |
 | FR-ENG-14 | When every process of a pool is busy, the request waits up to `engine.pool.acquire-timeout-ms` (5000) for a free one; after that it answers 503 `ENGINE_UNAVAILABLE`. | Must | 6 |
-| FR-ENG-15 | Evaluations are taken from the last `info` line of each `multipv` index before `bestmove` (`score cp <x>` or `score mate <n>`), together with its `pv`, and converted to White's point of view, because UCI gives them from the side to move. | Must | 16 |
+| FR-ENG-15 | Evaluations are the last score python-chess reports for each line (centipawns or mate), together with its main line, and are converted to White's point of view (`score.white()`), because UCI gives them from the side to move. | Must | 16 |
 | FR-ENG-16 | The backend image contains two Stockfish builds, `x86-64-avx2` and `x86-64`. At start-up the backend checks whether the CPU supports AVX2 (the `avx2` flag in `/proc/cpuinfo`), uses the matching build and logs which one. | Must | 5 |
 | FR-ENG-17 | Stockfish and the custom engine use the same mechanism. Each engine type (`STOCKFISH`, `CUSTOM`) has its own pools, configured by its executable path, so adding the custom engine changes no feature code. | Should | 30 |
 
@@ -314,7 +315,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| FR-ACC-01 | A guest registers with a username and a password. The username has 3 to 20 characters (letters, digits and `_`) and is unique ignoring case; if it is taken, the API answers 409 `USERNAME_TAKEN`. The password has 8 to 72 characters. After registering, the user is logged in. | Must | 13 |
+| FR-ACC-01 | A guest registers with a username and a password. The username has 3 to 20 characters (letters, digits and `_`) and is unique ignoring case; if it is taken, the API answers 409 `USERNAME_TAKEN`. The password has 8 to 72 characters and at most 72 bytes in UTF-8, the limit of BCrypt. After registering, the user is logged in. | Must | 13 |
 | FR-ACC-02 | A user logs in with username and password and receives a JWT. A wrong username and a wrong password give the same answer, 401 `INVALID_CREDENTIALS`. | Must | 13 |
 | FR-ACC-03 | The JWT is signed with HS256 and expires after `security.jwt.ttl` (24 h). A request with an expired or invalid token answers 401 `UNAUTHENTICATED`, and the frontend then logs the user out and shows the login screen. | Must | 13 |
 | FR-ACC-04 | The frontend keeps the token in `localStorage`, so the session survives a reload until the token expires. | Must | 13 |
@@ -328,7 +329,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-ACC-12 | IP addresses are never stored in clear: only as a salted SHA-256 hash (`security.ip-hash-salt`). | Must | 13 |
 | FR-ACC-13 | Public engine endpoints and login are limited per IP: `POST /api/bot/move` to `ratelimit.bot-move-per-minute` (60) and `POST /api/auth/login` to `ratelimit.login-per-minute` (10). Beyond that the API answers 429 `RATE_LIMITED`. | Should | 13, 14 |
 
-### 5.4 Language and theme
+### 5.4 Language, theme and board style
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
@@ -340,6 +341,11 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-PREF-06 | The API returns error codes ([section 7.2](#72-errors)). The frontend translates the code; the English `error` message is for logs and debugging. | Must | 12, 13 |
 | FR-PREF-07 | Dates and numbers are formatted with the selected language's locale. | Must | 12 |
 | FR-PREF-08 | Move lists use figurine notation (`♘f3`), so they do not depend on the language. PGN files use standard SAN with English letters, as the PGN standard requires. | Must | 14 |
+| FR-PREF-09 | **Board themes.** The user chooses among six board colour themes: Green (default), Brown, Blue, Grey, Purple and High contrast. They are CheckMate's own palettes (light squares, dark squares, last-move and check highlights, arrows), defined with the design tokens in item 11. | Should | 11, 12 |
+| FR-PREF-10 | **Piece sets.** The user chooses among six piece sets: cburnett (default), merida, chessnut, fantasy, celtic and rhosgfx. They are SVG files taken from the `public/piece/` folder of the Lichess `lila` repository, whose licences are compatible with GPL v3 ([section 11.5](#115-dependencies-and-licences)). Their licence and author notices are kept next to the files in `frontend/public/pieces/` and credited in the README. | Should | 12 |
+| FR-PREF-11 | The board style is chosen in the settings screen, with a live preview, and from a board style button next to every board. A change applies at once to every board in the application. | Should | 12 |
+| FR-PREF-12 | Board theme and piece set are kept like language and theme (FR-PREF-04): in `localStorage` for everyone, and in the profile for players. | Should | 12, 13 |
+| FR-PREF-13 | Every mark of the board (last move, check, arrows, trainer marks, category icons) stays clearly visible on every board theme. | Should | 12, 18 |
 
 ### 5.5 Play against the bot
 
@@ -348,7 +354,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-PLAY-01 | The user starts a game against a bot by choosing the level and their colour (White, Black or random). A player also chooses whether trainer mode starts on, and sees the recommended level (FR-RAT-09). | Must | 14 |
 | FR-PLAY-02 | There are ten levels. L1 to L9 are rated; L10 is not. | Must | 14 |
 | FR-PLAY-03 | The parameters of each level are configuration properties with the defaults below. Item 14 validates them with AC-PLAY-06; if a level is not ordered by strength, its parameters are changed through [section 18](#18-change-management-and-history). | Must | 14 |
-| FR-PLAY-04 | Random-choice levels (L1, L2): with probability `p` the backend plays a legal move chosen uniformly at random (legal moves from `chesslib`); otherwise it plays Stockfish's best move at the level's search time. | Must | 14 |
+| FR-PLAY-04 | Random-choice levels (L1, L2): with probability `p` the backend plays a legal move chosen uniformly at random (legal moves from python-chess); otherwise it plays Stockfish's best move at the level's search time. | Must | 14 |
 | FR-PLAY-05 | The board shows the user's side at the bottom. The user moves by dragging or by clicking origin and destination. Only legal moves are accepted (`chess.js`). | Must | 14 |
 | FR-PLAY-06 | When a user's pawn reaches the last rank, the user chooses the promotion piece. | Must | 14 |
 | FR-PLAY-07 | While the bot thinks, the interface says so and accepts no moves. The bot's move is shown no sooner than `bot.min-reply-ms` (400) after the user's move, so instant replies of low levels do not feel abrupt. | Must | 14 |
@@ -356,7 +362,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-PLAY-09 | The board highlights the last move and a king in check. | Must | 14 |
 | FR-PLAY-10 | The user can resign. | Must | 14 |
 | FR-PLAY-11 | A game ends by checkmate, stalemate, insufficient material, threefold repetition, the fifty-move rule or resignation. The screen shows the result and the reason, and offers to review the game. | Must | 14 |
-| FR-PLAY-12 | Player games are kept on the server. The game is created through the API; every user move is sent to the server, validated with `chesslib`, stored, and answered in the same response with the bot's move. A game is therefore saved after every move. | Must | 14 |
+| FR-PLAY-12 | Player games are kept on the server. The game is created through the API; every user move is sent to the server, validated with python-chess, stored, and answered in the same response with the bot's move. A game is therefore saved after every move. | Must | 14 |
 | FR-PLAY-13 | Guest games are stateless: the frontend keeps the game and asks `POST /api/bot/move` for each bot move. | Must | 14 |
 | FR-PLAY-14 | A finished player game is stored with: players, bot engine and level, the user's colour, result, reason, trainer flag, calibration flag, moves, dates of start and end. The player sees their finished games, newest first, and opens any of them in review mode. | Must | 14 |
 | FR-PLAY-15 | The user can flip the board. | Could | 14 |
@@ -407,7 +413,7 @@ Calibration examples:
 
 ### 5.7 Analysis and move classification
 
-Analysis runs on the server, with `chesslib` for the chess rules and the analysis pool for the engine.
+Analysis runs on the server, with python-chess for the chess rules and the analysis pool for the engine.
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
@@ -458,12 +464,13 @@ Only for players, only in games against bots, never in calibration or online gam
 | FR-TRN-08 | Each help is turned on and off separately. The settings are stored with the game. | Must | 18 |
 | FR-TRN-09 | An evaluation bar shows the evaluation of the current position. | Should | 18 |
 | FR-TRN-10 | Each mark has a short explanation, for example "Your knight on f3 is attacked by the pawn on e4 and is not defended". | Could | 18 |
+| FR-TRN-11 | **Undo.** While trainer mode is on and it is the user's turn, the user can take back their last move together with the bot's reply, and play a different one. It can be repeated, without limit, back to the user's first move. If the bot has not replied because the engine failed, only the user's move is taken back. A finished game cannot be undone. The moves taken back are deleted from the game: they do not appear in the move list, the analysis, the statistics or the mistake bank. | Must | 18 |
 
 ### 5.10 Mistake bank
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| FR-MIS-01 | When a player game is analysed (FR-ANA-01), each of the player's own moves classified as Mistake, Blunder or Miss becomes a mistake bank entry, if FR-MIS-02 holds. Games against bots (assisted, unassisted and calibration) and online games count. | Must | 19 |
+| FR-MIS-01 | When a player game is analysed (FR-ANA-01), each of the player's own moves classified as Mistake, Blunder or Miss becomes a mistake bank entry, if FR-MIS-02 holds. Unassisted games against bots, calibration games and online games count. Assisted games never create or update entries. | Must | 19 |
 | FR-MIS-02 | Only positions with one clear solution become entries: in the position before the move, the best move is at least `mistakes.min-gap` (0.10) better than the second-best. | Must | 19 |
 | FR-MIS-03 | An entry stores: the position before the move, the move played, the best move, the engine's line, the category, the phase, the game, the ply and the date. | Must | 19 |
 | FR-MIS-04 | Entries are unique per user and FEN key. If the user makes a mistake again in a position already in the bank, its occurrence count goes up and it goes back to box 1, due at once. | Must | 19 |
@@ -484,8 +491,8 @@ Only for players. The server is the referee.
 | FR-ONL-02 | The invitation has a 6-character code from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` and a link `/join/<code>`. It expires after `online.invitation-ttl-hours` (24) and can be cancelled by its creator. A player has at most one open invitation. | Must | 20 |
 | FR-ONL-03 | Another player joins by opening the link or typing the code. A missing, expired, cancelled or accepted invitation answers 404 `INVITATION_NOT_AVAILABLE`; the creator cannot join their own. When someone joins, the game is created and both players go to it. | Must | 20 |
 | FR-ONL-04 | A player has at most one active online game. Creating or joining while in one answers 409 `ONLINE_GAME_ACTIVE`. | Must | 20 |
-| FR-ONL-05 | Moves, clocks and game events travel over a WebSocket ([section 7.4](#74-websocket-protocol)). Only the two players can subscribe to a game. | Must | 20 |
-| FR-ONL-06 | The server validates every move with `chesslib` against its own state. An illegal move, or a move out of turn, is rejected with an error to its sender and changes nothing. | Must | 20 |
+| FR-ONL-05 | Moves, clocks and game events travel over a WebSocket ([section 7.4](#74-websocket-protocol)). Only the two players can connect to a game. | Must | 20 |
+| FR-ONL-06 | The server validates every move with python-chess against its own state. An illegal move, or a move out of turn, is rejected with an error to its sender and changes nothing. | Must | 20 |
 | FR-ONL-07 | No clock runs until both players have made their first move. Each player has `online.first-move-seconds` (30) for it; otherwise the game is aborted, without rating changes. After that, the clock of the side to move runs on the server, and the increment is added after each move. Every message carries both clocks in milliseconds; clients count down locally and resynchronise with each message. | Must | 20 |
 | FR-ONL-08 | When a clock reaches zero, that player loses, unless the opponent has only a king, a king and a bishop, or a king and a knight; then it is a draw. | Must | 20 |
 | FR-ONL-09 | The server detects the end of the game: checkmate, stalemate, insufficient material, threefold repetition, fifty-move rule, resignation, time out, draw agreement, abandonment or abort. | Must | 20 |
@@ -589,7 +596,7 @@ Built only if time allows; otherwise future work in the thesis.
 |---|---|---|---|
 | UI-01 | The frontend is a single-page application with the routes of [section 6.2](#62-screens-and-routes). Each screen is built with its feature. | Must | 11 onwards |
 | UI-02 | The board is `react-chessboard`; chess rules in the browser come from `chess.js`. | Must | 7 |
-| UI-03 | The board behaves the same everywhere: same way to move pieces, same marks for the last move, check, arrows and help, square coordinates around it. | Must | 11 |
+| UI-03 | The board behaves the same everywhere: same way to move pieces, same marks for the last move, check, arrows and help, square coordinates around it, and the user's board theme and piece set (FR-PREF-09 to FR-PREF-11). | Must | 11 |
 | UI-04 | The header shows the name, the navigation, the language selector, the theme selector, and the login button or the user menu. | Must | 12, 13 |
 | UI-05 | The interface works on desktop browsers from 1280 px wide. | Must | 11 |
 | UI-06 | The interface is usable on screens from 360 px wide. | Should | 11 |
@@ -620,7 +627,7 @@ Built only if time allows; otherwise future work in the thesis.
 | `/online/:gameId` | Online game | Player | FR-ONL-15. | 20 |
 | `/stats` | Statistics | Player | FR-STAT-01 to FR-STAT-12. | 22 |
 | `/show` | Show mode | Player | Choice of the two bots, delay, start, pause, board, move list, result. | 24 |
-| `/settings` | Settings | Player | Language, theme, change password (FR-ACC-08), delete account (FR-ACC-09). | 13 |
+| `/settings` | Settings | All | Language, theme, board theme and piece set with a preview (FR-PREF-11); for players also change password (FR-ACC-08) and delete account (FR-ACC-09). | 12, 13 |
 | `/puzzles`, `/endgames`, `/openings` | Could features | Player | FR-PUZ, FR-END, FR-OPN. | 37 to 39 |
 
 Navigation:
@@ -701,7 +708,8 @@ Every error answers with the matching status and the body:
 | `ONLINE_GAME_ACTIVE` | 409 | The player already has an active online game. |
 | `INVITATION_ALREADY_OPEN` | 409 | The player already has an open invitation. |
 | `CALIBRATION_DONE` | 409 | Calibration was already completed. |
-| `TRAINER_NOT_ALLOWED` | 409 | Trainer requested in a calibration or online game. |
+| `TRAINER_NOT_ALLOWED` | 409 | Trainer requested in a calibration or online game, or a trainer action in a game with the trainer off. |
+| `NOTHING_TO_UNDO` | 409 | The user has no move to take back. |
 | `GUEST_REVIEW_LIMIT` | 429 | The guest's daily review was already used. |
 | `RATE_LIMITED` | 429 | Too many requests from this IP. |
 | `INTERNAL_ERROR` | 500 | Unexpected error; details only in the log. |
@@ -716,7 +724,7 @@ Every error answers with the matching status and the body:
 | `POST /api/auth/register` | Public | `{username, password}` | 201 `AuthResponse` | `VALIDATION_ERROR`, `USERNAME_TAKEN` | 13 |
 | `POST /api/auth/login` | Public | `{username, password}` | `AuthResponse` | `INVALID_CREDENTIALS`, `RATE_LIMITED` | 13 |
 | `GET /api/me` | Player | | `User` | | 13 |
-| `PATCH /api/me/preferences` | Player | `{language?, theme?}` | `User` | `VALIDATION_ERROR` | 13 |
+| `PATCH /api/me/preferences` | Player | `{language?, theme?, boardTheme?, pieceSet?}` | `User` | `VALIDATION_ERROR` | 13 |
 | `POST /api/me/password` | Player | `{currentPassword, newPassword}` | 204 | `INVALID_CREDENTIALS`, `VALIDATION_ERROR` | 13 (Could) |
 | `DELETE /api/me` | Player | `{password}` | 204 | `INVALID_CREDENTIALS` | 13 (Should) |
 | `GET /api/bot/levels` | Public | | `{levels: Level[], recommended: LevelId or null}` (recommended only with a token) | | 14 |
@@ -730,6 +738,7 @@ Every error answers with the matching status and the body:
 | `PUT /api/games/{id}/trainer` | Player | `TrainerSettings` | `Game` | `TRAINER_NOT_ALLOWED`, `GAME_FINISHED` | 18 |
 | `POST /api/games/{id}/trainer/best-move` | Player | | `{move: Move, evaluation: Evaluation}` | `TRAINER_NOT_ALLOWED`, `ENGINE_UNAVAILABLE` | 18 |
 | `POST /api/games/{id}/trainer/threat` | Player | | `{move: Move or null}` | `TRAINER_NOT_ALLOWED`, `ENGINE_UNAVAILABLE` | 18 |
+| `POST /api/games/{id}/trainer/undo` | Player | | `Game` | `TRAINER_NOT_ALLOWED`, `NOTHING_TO_UNDO`, `GAME_FINISHED`, `NOT_FOUND` | 18 |
 | `GET /api/ratings/calibration` | Player | | `Calibration` | | 15 |
 | `GET /api/ratings/history` | Player | `?type=BOT,ONLINE or PUZZLE` | `RatingChange[]` | | 15 |
 | `GET /api/games/{id}/analysis` | Player | | `Analysis` (answers when the analysis ends) | `NOT_FOUND`, `GAME_TOO_LONG`, `ENGINE_UNAVAILABLE` | 16, 17 |
@@ -746,7 +755,7 @@ Every error answers with the matching status and the body:
 | `GET /api/online/active` | Player | | `OnlineState`, or 204 if none | | 20 |
 | `GET /api/stats` | Player | `?period=30D,90D or ALL&opponent=ALL,BOT or ONLINE` | `Stats` | `VALIDATION_ERROR` | 22 |
 | `GET /api/home` | Player | | `Home` | | 22 |
-| `POST /api/online/queue`, `DELETE /api/online/queue` | Player | `{minutes, increment}` | 202, then the game arrives on `/user/queue/matches` | `ONLINE_GAME_ACTIVE` | 36 (Could) |
+| `POST /api/online/queue`, `DELETE /api/online/queue` | Player | `{minutes, increment}` | 202; the client then asks `GET /api/online/active` every 2 s until the game appears | `ONLINE_GAME_ACTIVE` | 36 (Could) |
 | `GET /api/puzzles/next`, `POST /api/puzzles/{id}/attempts` | Player | `{moves: string[]}` | `Puzzle`, `PuzzleResult` | `NOT_FOUND` | 37 (Could) |
 | `GET /api/endgames`, `POST /api/endgames/{key}/complete` | Player | | `Endgame[]`, 204 | `NOT_FOUND` | 38 (Could) |
 | `GET /api/openings`, `POST /api/openings/{id}/practised` | Player | | `Page<Opening>`, 204 | `NOT_FOUND` | 39 (Could) |
@@ -769,6 +778,8 @@ interface Page<T> { items: T[]; page: number; size: number; total: number }
 
 interface User {
   id: number; username: string; language: "es" | "en"; theme: "light" | "dark" | "system";
+  boardTheme: "green" | "brown" | "blue" | "grey" | "purple" | "high-contrast";
+  pieceSet: "cburnett" | "merida" | "chessnut" | "fantasy" | "celtic" | "rhosgfx";
   botRating: number | null; botRatingStatus: "UNRATED" | "CALIBRATING" | "RATED";
   onlineRating: number | null; createdAt: string;
 }
@@ -836,12 +847,12 @@ interface Home { recommendedLevel: LevelId | null; botRatingStatus: User["botRat
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| WS-01 | Online games use STOMP over WebSocket at `/ws`. The client sends `Authorization: Bearer <token>` in the `CONNECT` frame; without a valid token the connection is refused. | Must | 20 |
-| WS-02 | A player subscribes to `/topic/online/{gameId}`. Only the two players of that game can subscribe. | Must | 20 |
-| WS-03 | Client messages: `/app/online/{gameId}/move` `{move}`; `/app/online/{gameId}/resign` `{}`; `/app/online/{gameId}/draw` `{action: "OFFER" or "ACCEPT" or "DECLINE"}`; `/app/online/{gameId}/claim-win` `{}`; `/app/online/{gameId}/rematch` `{action: "OFFER" or "ACCEPT"}` (Could). | Must | 20 |
-| WS-04 | Server events on the topic, as `{type, ...}`: `STATE` (`OnlineState`, after subscribing); `MOVE` (`move`, `fen`, `clocks`, `turn`); `DRAW_OFFER` (`by`); `DRAW_DECLINED`; `CONNECTION` (`color`, `connected`); `GAME_OVER` (`result`, `reason`, `ratingChanges` in rated games). | Must | 20 |
-| WS-05 | Errors go only to their sender, on `/user/queue/errors`, as `{code}`: `ILLEGAL_MOVE`, `NOT_YOUR_TURN`, `GAME_FINISHED`, `CLAIM_NOT_ALLOWED`. | Must | 20 |
-| WS-06 | Heartbeats every 10 s in both directions detect lost connections (FR-ONL-11). | Must | 20 |
+| WS-01 | Online games use a WebSocket at `/ws/online/{gameId}` with JSON text messages of the form `{type, ...}`. The first client message must be `{type: "AUTH", token}` within 5 s; the token never travels in the URL. The server also checks that the `Origin` header is the allowed origin. A missing or invalid token closes the connection with code 4401. | Must | 20 |
+| WS-02 | Only the two players of the game can connect; anyone else is closed with code 4404, as if the game did not exist. If a player opens a second connection to the same game, the older one is closed with code 4409. | Must | 20 |
+| WS-03 | Client messages: `MOVE` `{move}`; `RESIGN`; `DRAW` `{action: "OFFER" or "ACCEPT" or "DECLINE"}`; `CLAIM_WIN`; `PONG`; `REMATCH` `{action: "OFFER" or "ACCEPT"}` (Could). | Must | 20 |
+| WS-04 | Server messages to both players: `STATE` (`OnlineState`, to each player after connecting); `MOVE` (`move`, `fen`, `clocks`, `turn`); `DRAW_OFFER` (`by`); `DRAW_DECLINED`; `CONNECTION` (`color`, `connected`); `GAME_OVER` (`result`, `reason`, `ratingChanges` in rated games). | Must | 20 |
+| WS-05 | Errors go only to their sender, as `{type: "ERROR", code}`: `ILLEGAL_MOVE`, `NOT_YOUR_TURN`, `GAME_FINISHED`, `CLAIM_NOT_ALLOWED`, `MALFORMED_REQUEST`. Messages over 1 KB, or more than 20 messages in one second, close the connection with code 4400. | Must | 20 |
+| WS-06 | The server sends `PING` every 10 s and the client answers `PONG`. Either side treats the connection as lost after 25 s without receiving anything (FR-ONL-11). The client reconnects by itself, waiting from 1 to 10 s between attempts. | Must | 20 |
 
 ### 7.5 Test endpoint
 
@@ -853,10 +864,10 @@ Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLA
 | TEST-02 | `fen` is a required string of at most 100 characters, with exactly 6 fields separated by single spaces, and no line breaks or other control characters. | Must | 6 |
 | TEST-03 | Each field has its FEN syntax: piece placement (8 ranks separated by `/`, made of `pnbrqkPNBRQK` and digits `1` to `8`, each rank adding up to 8 squares); side to move (`w` or `b`); castling (`-`, or `K`, `Q`, `k`, `q` in that order, each at most once); en passant (`-` or a square on rank 3 or 6); halfmove clock and fullmove number (non-negative integers, fullmove at least 1). | Must | 6 |
 | TEST-04 | `movetime` is an optional integer in milliseconds: default 1000, minimum 100, maximum 5000. | Must | 6 |
-| TEST-05 | Response 200 `{ "bestmove": "e7e5" }` in UCI notation, or `{ "bestmove": null }` when the position has no legal moves (`bestmove (none)`). | Must | 6 |
-| TEST-06 | Response 400 with code `VALIDATION_ERROR` when `fen` is missing or breaks TEST-02 or TEST-03, or `movetime` breaks TEST-04; `MALFORMED_REQUEST` for invalid JSON or types. | Must | 6 |
+| TEST-05 | Response 200 `{ "bestmove": "e7e5" }` in UCI notation, or `{ "bestmove": null }` when the position has no legal moves (FR-ENG-13). | Must | 6 |
+| TEST-06 | Response 400 with code `VALIDATION_ERROR` when `fen` is missing, breaks TEST-02 or TEST-03 or is an illegal position (TEST-08), or `movetime` breaks TEST-04; `MALFORMED_REQUEST` for invalid JSON or types. | Must | 6 |
 | TEST-07 | Response 503 `{ "error": "Engine unavailable", "code": "ENGINE_UNAVAILABLE" }` when the engine fails after the retry (FR-ENG-09) or no process is free in time (FR-ENG-14). | Must | 6 |
-| TEST-08 | The backend does not check that the position is legal; the frontend does. An illegal position that breaks the engine ends in the failure path of FR-ENG-09. | Must | 6 |
+| TEST-08 | The backend rejects illegal positions, for example without a king, using python-chess (`Board.is_valid()`), so they never reach an engine. | Must | 6 |
 
 ---
 
@@ -864,10 +875,10 @@ Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLA
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| UCI-01 | The backend talks to each engine in lines of text over the engine's standard input and output, following UCI. | Must | 6 |
-| UCI-02 | Commands sent: `uci`; `setoption name <id> value <x>` for `Threads`, `Hash`, `MultiPV`, `Skill Level`, `UCI_LimitStrength` and `UCI_Elo`; `isready`; `ucinewgame` at the start of each analysis; `position fen <fen>`; `go movetime <ms>`; `quit` when shutting down. No other command is sent unless this table says so. | Must | 6 |
-| UCI-03 | Lines read: `uciok`, `readyok`, `bestmove <move> [ponder <move>]`, and `info` lines with `multipv`, `score` and `pv` (FR-ENG-15). Every other line is ignored. | Must | 6 |
-| UCI-04 | Moves are in UCI notation: origin and destination squares, plus the promotion piece in lowercase (`e2e4`, `e7e8q`). Castling is the king's move (`e1g1`). `chesslib` converts between UCI and SAN. | Must | 6, 14 |
+| UCI-01 | The backend talks to each engine over the engine's standard input and output, following UCI, only through python-chess (`chess.engine`, asyncio). | Must | 6 |
+| UCI-02 | Options the backend sets: `Threads`, `Hash`, `Skill Level`, `UCI_LimitStrength` and `UCI_Elo`. python-chess sends the rest of the protocol by itself (`uci`, `isready`, `ucinewgame`, `position`, `go movetime`, `MultiPV`, `stop`, `quit`). Each analysis passes its own `game` value, so that the engine receives `ucinewgame` when it starts. | Must | 6 |
+| UCI-03 | The backend reads results as python-chess objects (best move, score, main line) and never parses engine text itself. | Must | 6 |
+| UCI-04 | Moves are in UCI notation: origin and destination squares, plus the promotion piece in lowercase (`e2e4`, `e7e8q`). Castling is the king's move (`e1g1`). python-chess converts between UCI and SAN on the server. | Must | 6, 14 |
 | UCI-05 | Every value written into a command comes from validated input (NFR-SEC-01). | Must | 6 |
 
 ---
@@ -878,8 +889,8 @@ Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLA
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| DM-01 | Data is stored in PostgreSQL 17 and accessed with Spring Data JPA (Hibernate). | Must | 13 |
-| DM-02 | The schema is created and changed only with Flyway migrations in `backend/src/main/resources/db/migration`, named `V<n>__<description>.sql`. An applied migration is never edited. Hibernate only validates the schema (`ddl-auto=validate`). | Must | 13 |
+| DM-01 | Data is stored in PostgreSQL 17 and accessed with SQLAlchemy 2 (asynchronous, `asyncpg` driver). | Must | 13 |
+| DM-02 | The schema is created and changed only with Alembic migrations in `backend/migrations/versions`, numbered in order (`0001_<description>.py`). An applied migration is never edited. A test checks that the models and the migrations match (`alembic check`). | Must | 13 |
 | DM-03 | Each table is created by the item that first needs it (D-09). | Must | 13 onwards |
 | DM-04 | Identifiers are `bigint` identities. Timestamps are `timestamptz` in UTC. Enumerations are `varchar` with a `CHECK` constraint. | Must | 13 |
 | DM-05 | A game stores its moves as UCI separated by spaces and its current FEN. PGN is generated when needed. | Must | 14 |
@@ -892,7 +903,7 @@ Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLA
 
 | Table | Columns | Item |
 |---|---|---|
-| `users` | `id`; `username` varchar(20), unique on `lower(username)`; `password_hash` varchar(100); `language` varchar(2); `theme` varchar(6); `bot_rating` int null; `bot_rating_status` varchar(11) (`UNRATED`, `CALIBRATING`, `RATED`); `calibration_low` int null; `calibration_high` int null; `calibration_games` smallint; `online_rating` int null; `puzzle_rating` int null (Could); `created_at` | 13, 15 |
+| `users` | `id`; `username` varchar(20), unique on `lower(username)`; `password_hash` varchar(100); `language` varchar(2); `theme` varchar(6); `board_theme` varchar(13); `piece_set` varchar(8); `bot_rating` int null; `bot_rating_status` varchar(11) (`UNRATED`, `CALIBRATING`, `RATED`); `calibration_low` int null; `calibration_high` int null; `calibration_games` smallint; `online_rating` int null; `puzzle_rating` int null (Could); `created_at` | 13, 15 |
 | `games` | `id`; `type` varchar(6) (`BOT`, `ONLINE`); `white_user_id`, `black_user_id` FK `users` null, on delete set null; `engine` varchar(9) null; `bot_level` varchar(3) null; `trainer_used` boolean; `trainer_settings` jsonb null; `calibration` boolean; `rated` boolean; `time_minutes` smallint null; `increment_seconds` smallint null; `status` varchar(11); `result` varchar(7) null; `end_reason` varchar(21) null; `moves` text; `current_fen` varchar(100); `white_clock_ms`, `black_clock_ms` int null; `started_at`; `last_move_at`; `ended_at` null; `analysis_status` varchar(7); `analysis_attempts` smallint; `white_accuracy`, `black_accuracy` numeric(5,2) null; `opening_eco` varchar(3) null; `opening_name` varchar(150) null. Indexes on (`white_user_id`, `status`), (`black_user_id`, `status`), (`analysis_status`). | 14, 15, 16, 20 |
 | `move_analyses` | `id`; `game_id` FK `games` on delete cascade; `ply` smallint; `color` varchar(5); `uci` varchar(5); `san` varchar(10); `fen_before` varchar(100); `eval_cp` int null; `eval_mate` smallint null; `best_uci` varchar(5); `best_san` varchar(10); `best_eval_cp` int null; `best_eval_mate` smallint null; `second_gap` numeric(4,3) null; `line` text; `classification` varchar(10); `loss` numeric(4,3); `accuracy` numeric(5,2); `phase` varchar(10). Unique (`game_id`, `ply`). | 16 |
 | `openings` | `id`; `eco` varchar(3); `name` varchar(150); `uci_moves` text; `fen_key` varchar(90) unique. | 16 |
@@ -951,15 +962,19 @@ Performance targets are checked by measurement in the item shown; if one is miss
 |---|---|---|---|
 | NFR-SEC-01 | No unvalidated input reaches an engine. Everything written to an engine is checked for line breaks, control characters, length and format first, because a line such as `quit` slipped into a FEN would reach the engine as a command. | Must | 6 |
 | NFR-SEC-02 | Search times come from the server (levels and configuration). The only client-given time is the validated `movetime` of the test endpoint. | Must | 6 |
-| NFR-SEC-03 | Passwords are stored only as BCrypt hashes (strength 10). | Must | 13 |
-| NFR-SEC-04 | The JWT key comes from `JWT_SECRET` and has at least 256 bits; the backend refuses to start without it. | Must | 13 |
+| NFR-SEC-03 | Passwords are stored only as BCrypt hashes (cost 12), computed outside the event loop. | Must | 13 |
+| NFR-SEC-04 | The JWT key comes from `security.jwt.secret` and has at least 256 bits; the backend refuses to start without it. | Must | 13 |
 | NFR-SEC-05 | Secrets come only from environment variables or an `.env` file that is never committed. The repository holds an `.env.example` with placeholder values. | Must | 2, 13 |
 | NFR-SEC-06 | Size limits on PGN text and move lists (`pgn.max-bytes`, `pgn.max-plies`). | Must | 17 |
-| NFR-SEC-07 | Database access uses JPA with parameters; SQL is never built by joining strings with user input. | Must | 13 |
+| NFR-SEC-07 | Database access uses SQLAlchemy with bound parameters; SQL is never built by joining strings with user input. | Must | 13 |
 | NFR-SEC-08 | Rate limits (FR-ACC-13) are kept in memory per backend instance and reset on restart. | Should | 13 |
 | NFR-SEC-09 | In online games the server alone decides legality, clocks and results; clients only display. | Must | 20 |
 | NFR-SEC-10 | The frontend never renders HTML that comes from data. | Must | 11 |
 | NFR-SEC-11 | Production traffic uses HTTPS and WSS. | Must | Deployment |
+| NFR-SEC-12 | The `security` agent reviews items 6, 13, 14, 17, 20 and 21 and every deployment change. An item with an unresolved Critical or High finding is not done. Every confirmed finding gets an automated test that fails before the fix. | Must | 6 onwards |
+| NFR-SEC-13 | CI looks for vulnerable dependencies, insecure code patterns and committed secrets ([section 12.2](#122-continuous-integration)). | Must | 9 |
+| NFR-SEC-14 | In item 21 the running application is attacked on purpose with the scenarios of AC-SEC-02. Attacks are run only against the author's own local or test installation. | Must | 21 |
+| NFR-SEC-15 | The automatic API documentation of FastAPI (`/docs`, `/redoc`, `/openapi.json`) is disabled in production (`api.docs-enabled`). | Must | 4 |
 
 ### 10.4 Usability
 
@@ -973,7 +988,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
 | NFR-MNT-01 | The Definition of Done ([section 12.3](#123-definition-of-done)) holds for every item. | Must | All |
-| NFR-MNT-02 | TypeScript runs in strict mode and `npm run build` fails on type errors. | Must | 3 |
+| NFR-MNT-02 | TypeScript runs in strict mode and `npm run build` fails on type errors. The backend is fully typed and checked with mypy in strict mode, and linted and formatted with Ruff. | Must | 3 |
 | NFR-MNT-03 | The code follows the organisation of [section 11.7](#117-code-organisation). | Must | All |
 | NFR-MNT-04 | Every value that may change is a configuration property ([section 11.6](#116-configuration)), never a constant in the code. | Must | All |
 | NFR-MNT-05 | Every decision is recorded in [decisions.md](decisions.md) and every work session in [devlog.md](devlog.md). | Must | All |
@@ -984,12 +999,13 @@ Performance targets are checked by measurement in the item shown; if one is miss
 |---|---|---|---|
 | NFR-DEP-01 | In development, `docker compose up` starts the frontend, the backend with Stockfish, and PostgreSQL (from item 13). | Must | 2, 13 |
 | NFR-DEP-02 | The backend Dockerfile compiles Stockfish from a fixed release tag of the official repository, in two builds (`x86-64-avx2` and `x86-64`), in a build stage. | Must | 5 |
-| NFR-DEP-03 | A `.gitattributes` file forces LF line endings on scripts that run in containers (`mvnw`, `*.sh`). | Must | 9 |
-| NFR-DEP-04 | The backend image runs on Java 21. | Must | 2 |
+| NFR-DEP-03 | A `.gitattributes` file forces LF line endings on scripts that run in containers (`*.sh`, Python scripts). | Must | 9 |
+| NFR-DEP-04 | The backend image runs on Python 3.13, with the exact dependency versions of `uv.lock`. | Must | 2 |
 | NFR-DEP-05 | Inside its container the Vite development server listens on all interfaces (`--host`). | Must | 2 |
 | NFR-DEP-06 | All configuration comes from environment variables, so the same backend image runs on any host. | Must | 2 |
 | NFR-DEP-07 | The frontend's production build is static. The API and WebSocket URLs are set at build time (`VITE_API_URL`, `VITE_WS_URL`). It is deployed on Vercel with the author's domain in Cloudflare. | Must | Deployment |
 | NFR-DEP-08 | The backend host is chosen when the demo needs it (D-29). It must run a Linux x86-64 container with at least 1 CPU and 2 GB of RAM, support WebSockets, not sleep while the demo runs, and reach a PostgreSQL 17 database. Render with Neon is the first candidate. | Must | Deployment |
+| NFR-DEP-09 | The backend runs as a single process (one Uvicorn worker), because engine pools, online games, clocks and rate limits live in its memory. Requests are handled with asyncio; work that would hold the event loop for more than about 50 ms runs in a thread. | Must | 4 |
 
 ### 10.7 Legal
 
@@ -1010,20 +1026,20 @@ Performance targets are checked by measurement in the item shown; if one is miss
 
 ```mermaid
 flowchart LR
-    B["Browser<br/>React, chess.js"] -->|"REST / JSON"| API["Backend<br/>Spring Boot"]
-    B <-->|"WebSocket (STOMP)<br/>online games"| API
+    B["Browser<br/>React, chess.js"] -->|"REST / JSON"| API["Backend<br/>FastAPI"]
+    B <-->|"WebSocket / JSON<br/>online games"| API
     API -->|"UCI: interactive pool"| SF1["Stockfish processes"]
     API -->|"UCI: analysis pool"| SF2["Stockfish processes"]
     API -.->|"UCI (item 30)"| CE["Custom engine processes"]
-    API -->|"JPA, Flyway"| DB[("PostgreSQL")]
+    API -->|"SQLAlchemy, Alembic"| DB[("PostgreSQL")]
 ```
 
 ### 11.2 Components
 
 | Component | Technology | Responsibility |
 |---|---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, react-chessboard, chess.js, react-i18next, Recharts, STOMP client | Screens, board, guest games, Show mode, help computed in the browser, translations, theme. |
-| Backend | Java 21, Spring Boot (Web MVC, Security, Data JPA, WebSocket), chesslib | REST and WebSocket API, validation, authentication, player games, ratings, analysis queue and classification, mistake bank, online games and clocks, statistics. |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, react-chessboard, chess.js, react-i18next, Recharts | Screens, board, guest games, Show mode, help computed in the browser, translations, theme. |
+| Backend | Python 3.13, FastAPI, SQLAlchemy, python-chess | REST and WebSocket API, validation, authentication, player games, ratings, analysis queue and classification, mistake bank, online games and clocks, statistics. |
 | Engines | Stockfish (two builds); custom engine (item 30) | Moves and evaluations, as external processes over UCI. |
 | Database | PostgreSQL 17 | Users, games, analyses, mistakes, ratings, invitations, openings. |
 | Development environment | Docker Compose: `frontend`, `backend`, `db` | Start everything with one command. |
@@ -1031,7 +1047,7 @@ flowchart LR
 
 ### 11.3 Main flows
 
-**Player move against the bot.** The browser checks the move with `chess.js` and sends it to `POST /api/games/{id}/moves`. The backend validates it with `chesslib`, stores it, takes an interactive process, applies the level options, searches, stores the bot's move and answers both moves. The game is saved after every move.
+**Player move against the bot.** The browser checks the move with `chess.js` and sends it to `POST /api/games/{id}/moves`. The backend validates it with python-chess, stores it, takes an interactive process, applies the level options, searches, stores the bot's move and answers both moves. The game is saved after every move.
 
 **Guest move.** The browser keeps the game and sends the position to `POST /api/bot/move`; the backend answers the move and stores nothing.
 
@@ -1043,14 +1059,14 @@ flowchart LR
 
 | Area | Technology |
 |---|---|
-| Frontend | React 19, TypeScript (strict), Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`), Oxlint, react-chessboard, chess.js, i18next with react-i18next, Recharts, @stomp/stompjs, Vitest |
-| Backend | Java 21, Spring Boot 4.1.x (Web MVC, Security with OAuth2 resource server for JWT, Data JPA, WebSocket, Validation), Maven wrapper, Flyway, PostgreSQL JDBC, chesslib 1.3.x, JUnit 5, Spring Boot Test, Testcontainers |
+| Frontend | React 19, TypeScript (strict), Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`), Oxlint, react-chessboard, chess.js, i18next with react-i18next, Recharts, Vitest |
+| Backend | Python 3.13, uv, FastAPI, Uvicorn, Pydantic 2 with pydantic-settings, SQLAlchemy 2 with asyncpg, Alembic, python-chess 2, PyJWT, bcrypt; pytest, HTTPX, Testcontainers, Ruff, mypy |
 | Database | PostgreSQL 17 |
 | Engines | Stockfish, a fixed release tag chosen in item 5; custom engine in C++ |
 | Infrastructure | Docker, Docker Compose, GitHub Actions |
-| Package | Group `io.github.joseagim`, artifact `checkmate-backend`, base package `io.github.joseagim.checkmate` |
+| Package | Project `checkmate-backend`, Python package `checkmate` |
 
-Versions are fixed by `package-lock.json`, the Maven `pom.xml` and the Spring Boot dependency management. Upgrades are deliberate changes, never side effects.
+Versions are fixed by `package-lock.json` and `uv.lock`. Upgrades are deliberate changes, never side effects.
 
 ### 11.5 Dependencies and licences
 
@@ -1064,26 +1080,38 @@ All compatible with GPL v3 (NFR-LEG-02).
 | chess.js | Rules in the browser | BSD-2-Clause | npm |
 | i18next, react-i18next | Translations | MIT | npm |
 | Recharts | Charts (evaluation graph, statistics) | MIT | npm |
-| @stomp/stompjs | WebSocket client | Apache-2.0 | npm |
 | Vitest | Frontend tests | MIT | npm (development) |
-| Spring Boot, Spring Framework, Spring Security, Spring Data | Backend | Apache-2.0 | Maven |
-| Hibernate ORM | JPA implementation | Apache-2.0 or LGPL-2.1 depending on version; compatible either way | Maven (managed by Spring Boot) |
-| Flyway (community) | Migrations | Apache-2.0 | Maven |
-| PostgreSQL JDBC | Database driver | BSD-2-Clause | Maven |
-| chesslib | Rules on the server | Apache-2.0 | Maven |
-| JUnit 5, Testcontainers | Backend tests | EPL-2.0, MIT | Maven (test scope only, not distributed) |
+| FastAPI, Pydantic, pydantic-settings | Web framework, validation, configuration | MIT | uv |
+| Uvicorn, websockets | Server and WebSocket support | BSD-3-Clause | uv |
+| SQLAlchemy, Alembic | Database access, migrations | MIT | uv |
+| asyncpg | PostgreSQL driver | Apache-2.0 | uv |
+| python-chess (package `chess`) | Rules on the server, PGN, UCI engines | GPL-3.0-or-later | uv |
+| PyJWT | JWT | MIT | uv |
+| bcrypt | Password hashes | Apache-2.0 | uv |
+| tzdata | Time zones (FR-ACC-11) | Apache-2.0 | uv |
+| pytest, Ruff, mypy | Tests, lint, types | MIT | uv (development) |
+| HTTPX | Test client | BSD-3-Clause | uv (development) |
+| Testcontainers | PostgreSQL in tests | Apache-2.0 | uv (development) |
+| pip-audit | Vulnerable dependencies | Apache-2.0 | uv (development) |
+| gitleaks | Committed secrets | MIT | CI only |
 | Lichess `chess-openings` | Opening catalogue | CC0 | Imported data |
+| Piece set cburnett (Colin M.L. Burnett) | Default pieces | GPL-2.0-or-later | SVG files from Lichess `lila` `public/piece/` |
+| Piece set merida (Armando Hernandez Marroquin) | Pieces | GPL-2.0-or-later | Same |
+| Piece set chessnut (Alexis Luengas) | Pieces | Apache-2.0 | Same |
+| Piece sets fantasy and celtic (Maurizio Monge) | Pieces | MIT | Same |
+| Piece set rhosgfx (RhosGFX) | Pieces | CC0-1.0 | Same |
 | Lichess puzzle database | Puzzles (Could) | CC0 | Imported data |
 | fastchess or cutechess-cli | Engine matches (Could) | Checked in item 35 before use | Development tool, outside the application |
 
 ### 11.6 Configuration
 
-Spring Boot binds any property from an environment variable (for example `engine.pool.interactive-size` from `ENGINE_POOL_INTERACTIVESIZE`). Properties without a default are required.
+pydantic-settings reads every property from an environment variable: capital letters, `__` for each dot and `_` for each hyphen (for example `engine.pool.interactive-size` from `ENGINE__POOL__INTERACTIVE_SIZE`). Properties without a default are required.
 
 | Property | Default | Meaning |
 |---|---|---|
-| `spring.datasource.url`, `.username`, `.password` | `jdbc:postgresql://db:5432/checkmate`, `checkmate`, none | Database |
-| `security.jwt.secret` | none | JWT key, at least 256 bits (`JWT_SECRET`) |
+| `database.url` | none; in development `postgresql+asyncpg://checkmate:<password>@db:5432/checkmate` | Database (from item 13) |
+| `api.docs-enabled` | `true`; `false` in production | API documentation pages |
+| `security.jwt.secret` | none | JWT key, at least 256 bits (`SECURITY__JWT__SECRET`) |
 | `security.jwt.ttl` | `24h` | Token lifetime |
 | `security.cors.allowed-origin` | `http://localhost:5173` | Frontend origin |
 | `security.ip-hash-salt` | none | Salt for IP hashes |
@@ -1107,7 +1135,7 @@ Spring Boot binds any property from an environment variable (for example `engine
 | `ratelimit.bot-move-per-minute`, `ratelimit.login-per-minute` | `60`, `10` | Rate limits |
 | `pgn.max-bytes`, `pgn.max-plies` | `102400`, `500` | Input limits |
 | `stats.min-moves-per-phase` | `20` | Phase statistics |
-| `VITE_API_URL`, `VITE_WS_URL` (frontend, build time) | `http://localhost:8080`, `ws://localhost:8080/ws` | Backend URLs |
+| `VITE_API_URL`, `VITE_WS_URL` (frontend, build time) | `http://localhost:8080`, `ws://localhost:8080` | Backend URLs |
 
 ### 11.7 Code organisation
 
@@ -1125,14 +1153,19 @@ checkmate/
 │   ├── features/<feature>/     # screens and components of each feature
 │   ├── i18n/                   # es.json, en.json
 │   └── lib/                    # pure logic, tested with Vitest
-├── backend/src/main/java/io/github/joseagim/checkmate/
-│   ├── common/                 # errors, configuration, security
-│   └── <feature>/              # auth, user, engine, bot, game, rating, analysis, trainer, mistakes, online, stats, openings
+├── backend/
+│   ├── pyproject.toml, uv.lock
+│   ├── src/checkmate/
+│   │   ├── main.py             # application factory and lifespan
+│   │   ├── common/             # errors, configuration, database, security
+│   │   └── <feature>/          # auth, users, engine, bot, games, ratings, analysis, trainer, mistakes, online, stats, openings
+│   ├── migrations/             # Alembic
+│   └── tests/                  # mirrors src/checkmate
 ├── engine/                     # custom engine, written by the author only
 └── tools/                      # scripts (engine matches, data imports)
 ```
 
-Each backend feature package holds its controller, service, repository, entities and DTOs; tests mirror the same packages.
+Each backend feature package holds, as needed, `router.py` (endpoints), `service.py` (logic), `models.py` (tables) and `schemas.py` (requests and responses). Routers contain no logic, and chess, rating and classification rules are plain functions that can be tested without a database or an engine.
 
 ---
 
@@ -1142,8 +1175,9 @@ Each backend feature package holds its controller, service, repository, entities
 
 | Level | Tool | What it covers |
 |---|---|---|
-| Backend unit | JUnit 5 | FEN and input validation, UCI parsing, classification and accuracy, Elo and calibration, spaced repetition, clocks and end of game, phases. |
-| Backend integration | Spring Boot Test, Testcontainers (PostgreSQL 17) | Every endpoint and its errors, migrations, ownership rules (404 for other users' data), rate limits, WebSocket flows. Engine-dependent tests use a fake UCI engine (a script with scripted answers) by default; tests tagged `stockfish` run against the real binary. |
+| Backend unit | pytest | FEN and input validation, engine results, classification and accuracy, Elo and calibration, spaced repetition, clocks and end of game, phases. |
+| Backend integration | pytest, HTTPX and the FastAPI test client, Testcontainers (PostgreSQL 17) | Every endpoint and its errors, migrations, ownership rules (404 for other users' data), rate limits, WebSocket flows. Engine-dependent tests use a fake UCI engine (a script with scripted answers) by default; tests marked `stockfish` run against the real binary. |
+| Security | pytest, `security` agent | One test for each confirmed finding, and the attack scenarios of AC-SEC-02. |
 | Frontend unit | Vitest | Logic in `src/lib` (UCI split, evaluation format, help computation, figurine notation) and parity of translation keys. |
 | Level calibration | Script in `tools/` | Matches between consecutive levels (AC-PLAY-06). |
 | Custom engine | Author's tests | Perft and UCI conformance. |
@@ -1158,12 +1192,13 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on every push and pull reque
 | Job | Runs when | Steps |
 |---|---|---|
 | `frontend` | `frontend/` changed | `npm ci`, `npm run lint`, `npm run build`, `npm run test` |
-| `backend` | `backend/` changed | `./mvnw -B verify` (Testcontainers) |
-| `stockfish-tests` | `backend/` changed | Build the pinned Stockfish (cached), run the tests tagged `stockfish` |
+| `backend` | `backend/` changed | `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .`, `uv run pytest -m "not stockfish"` |
+| `security` | Every push, and once a week | `npm audit --audit-level=high`, `uv run pip-audit`, gitleaks |
+| `stockfish-tests` | `backend/` changed | Build the pinned Stockfish (cached), run the tests marked `stockfish` |
 | `docker` | Dockerfiles or `docker-compose.yml` changed | Build the images |
 | `engine` | `engine/` changed (from item 25) | Build the custom engine and run its perft check |
 
-Dependencies are cached. Commits go directly to `main` (D-10), so CI does not block a commit; it is the safety net. The agents run the same checks locally before finishing a task, and a red pipeline is fixed before any new work.
+Ruff includes its security rules (`S`), and Dependabot proposes updates of vulnerable dependencies. Dependencies are cached. Commits go directly to `main` (D-10), so CI does not block a commit; it is the safety net. The agents run the same checks locally before finishing a task, and a red pipeline is fixed before any new work.
 
 ### 12.3 Definition of Done
 
@@ -1172,7 +1207,7 @@ An item is done when:
 1. Its requirements are implemented as written here.
 2. Each Must requirement has its automated test or demonstration scenario.
 3. Lint, build and tests pass locally (run by the agents) and CI is green.
-4. The `reviewer` agent has reviewed the change against this document with no blocking findings.
+4. The `reviewer` agent has reviewed the change against this document with no blocking findings, and so has the `security` agent in the items of NFR-SEC-12.
 5. The documentation is up to date: this document if anything changed ([section 18](#18-change-management-and-history)), a devlog entry, and a decision in `decisions.md` if one was taken.
 6. The author has reviewed the diff and committed it.
 
@@ -1207,10 +1242,11 @@ Defined in `.claude/agents/` (item 10). Each file states the role, what the agen
 | `backend` | API, business logic, security, persistence and migrations | `backend/` | `frontend/`, `engine/`, `docs/` |
 | `tester` | Writes and runs tests, finds bugs | Test folders of `frontend/` and `backend/`, `tools/` test scripts | `engine/`, production code |
 | `reviewer` | Reviews quality, security and coherence with this document | Nothing (read-only tools) | Edit any file |
+| `security` | Looks for vulnerabilities as an attacker would, in the items of NFR-SEC-12 | Nothing (read-only tools) | Edit any file; attack anything but the author's own local installation |
 | `engine-mentor` | Reviews the author's C++ engine, explains, helps debug, runs perft | Nothing (no Edit or Write tools) | Write engine code |
 | `devops` | Docker, Compose, `.gitattributes`, CI, deployment | Infrastructure files | Application code |
 | `docs` | Applies changes to this document, decisions and devlog; README, AGENTS.md, CLAUDE.md | `docs/`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `.claude/` | Code |
-| `design` | Writes the Stitch prompts from [section 6](#6-user-interface) and records the chosen design | `docs/` drafts handed to `docs` | Code |
+| `design` | Writes the Stitch prompts from [section 6](#6-user-interface) and helps the author choose a direction | Nothing (returns the prompts in its reply; `docs` records the chosen design) | Edit any file |
 
 ### 13.3 Skills
 
@@ -1230,11 +1266,31 @@ The author works in the Claude Code panel of VS Code. `CLAUDE.md` imports `AGENT
 
 1. The author names the item: "let's do item 14".
 2. In plan mode, the main session reads the item's requirements and proposes a plan; the author approves it.
-3. The main session delegates: implementation to `frontend`, `backend` or `devops`; tests to `tester`; review to `reviewer`.
+3. The main session delegates: implementation to `frontend`, `backend` or `devops`; tests to `tester`; review to `reviewer`, and to `security` in the items of NFR-SEC-12.
 4. The agents run lint, build and tests; the author reviews the diff, tries it and commits.
 5. With `session-close`, the `docs` agent writes the devlog entry and updates the plan status.
 
 When something must change, the change goes first to this document (`requirements-change`), then to the code. The engine is written by the author and shown to `engine-mentor`.
+
+### 13.5 Enforcement
+
+The rules that must never be broken are enforced by Claude Code, not only written down. The project settings `.claude/settings.json` deny, for the main session and every agent: any edit under `engine/` (`Edit(/engine/**)`, which also covers creating files and shell redirections there), `git commit`, `git push`, and reading `.env`. The `reviewer`, `security`, `engine-mentor` and `design` agents have no editing tools. The settings apply when VS Code opens the repository root (`checkmate/`).
+
+### 13.6 Context and models
+
+Agents receive the information they need and no more, to spend fewer tokens and to work with less noise.
+
+- **This document is read by sections.** An agent first lists the headings, then reads the sections of its item **and every requirement, section or decision they cite**, so that no context is lost. If something seems to be missing, it searches the document before asking.
+- **Exception:** the `docs` agent reads the whole document when it changes requirements, because it must find every dependency and contradiction.
+- One plan item per session. Long command output is filtered to what matters (failures and summary).
+- Each agent file sets its model:
+
+| Model | Agents | Why |
+|---|---|---|
+| Opus | `backend`, `reviewer`, `security`, `docs`, `engine-mentor` | Errors here are expensive or hard to notice |
+| Sonnet | `frontend`, `tester`, `devops`, `design` | Work with quick checks: build, tests, visual review |
+
+The author chooses the model of the main session (Opus for planning).
 
 ---
 
@@ -1267,6 +1323,7 @@ When something must change, the change goes first to this document (`requirement
 | Line break | valid FEN followed by `\nquit` | 400 `VALIDATION_ERROR` |
 | Five fields | `8/8/8/8/8/8/8/8 w - - 0` | 400 `VALIDATION_ERROR` |
 | Too long | 101 characters | 400 `VALIDATION_ERROR` |
+| Illegal position | `8/8/8/8/8/8/8/4K3 w - - 0 1` (no black king) | 400 `VALIDATION_ERROR` |
 | `movetime` out of range | 99, or 5001 | 400 `VALIDATION_ERROR` |
 | `movetime` not an integer | `"fast"`, or 1.5 | 400 `MALFORMED_REQUEST` |
 | Engine broken | valid FEN | 503 `ENGINE_UNAVAILABLE` |
@@ -1283,9 +1340,10 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/test-stockfish -Co
 | ID | Criterion | Method | Item |
 |---|---|---|---|
 | AC-INFRA-01 | CI runs on a push and every job passes. | Demonstration | 9 |
-| AC-INFRA-02 | The agents and skills of [section 13](#13-ai-assisted-development) appear in the Claude Code panel, and `engine-mentor` cannot edit files. | Demonstration | 10 |
+| AC-INFRA-02 | The agents and skills of [section 13](#13-ai-assisted-development) are available in the Claude Code panel of VS Code; an attempt by Claude to edit a file under `engine/`, or to run `git commit` or `git push`, is refused. | Demonstration | 10 |
 | AC-PREF-01 | Switching language or theme changes the whole interface at once; the choice survives a reload and, for players, a login on another browser. | Demonstration | 12, 13 |
 | AC-PREF-02 | A test fails if a translation key exists in one language file and not in the other. | Test | 12 |
+| AC-PREF-03 | Each board theme and each piece set can be chosen from the settings and from a board; every board changes at once, the marks stay visible, and the choice survives a reload and, for players, a login on another browser. | Demonstration | 12, 13 |
 | AC-ACC-01 | Register, log out and log in again; a taken username answers 409; a wrong username and a wrong password give the same 401. | Test, demonstration | 13 |
 | AC-ACC-02 | An expired token answers 401 and the frontend shows the login screen. | Test | 13 |
 | AC-ACC-03 | A player asking for another player's game, mistake or analysis gets 404. | Test | 13 onwards |
@@ -1309,7 +1367,8 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/test-stockfish -Co
 | AC-REV-03 | A guest's second review on the same day answers 429 and the screen invites to register. | Test, demonstration | 17 |
 | AC-TRN-01 | On prepared positions, each help shows the expected marks; the threat is not offered in check. | Test, demonstration | 18 |
 | AC-TRN-02 | Turning the trainer on marks the game as assisted; the trainer endpoints answer 409 in calibration and online games. | Test | 18 |
-| AC-MIS-01 | A blunder with a single clear solution creates one entry; a blunder in a position with two good moves does not; repeating it raises the occurrences and resets the box. | Test | 19 |
+| AC-TRN-03 | Undo returns the game to the user's previous turn, several times in a row and with both colours; it is refused with the trainer off, with nothing to undo and in a finished game; after a reload the undone moves are gone, and they do not reach the analysis. | Test, demonstration | 18 |
+| AC-MIS-01 | A blunder with a single clear solution creates one entry; a blunder in a position with two good moves does not; repeating it raises the occurrences and resets the box; a blunder in an assisted game creates nothing. | Test | 19 |
 | AC-MIS-02 | Box transitions and due dates follow FR-MIS-06. | Test | 19 |
 | AC-MIS-03 | Practice shows due entries, accepts the best move, shows the solution after a wrong answer, and moves the entry between boxes. | Demonstration | 19 |
 | AC-ONL-01 | Two players in two browsers: create, share, join, play to checkmate; both see the same moves and clocks; the rated game changes both ratings. | Demonstration | 20 |
@@ -1317,6 +1376,8 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/test-stockfish -Co
 | AC-ONL-03 | Draw offer accepted and declined; resignation; an illegal or out-of-turn move is rejected. | Test | 20 |
 | AC-ONL-04 | Disconnecting one browser: the other is told; reconnecting restores the game; after 60 s the opponent can claim the win. | Demonstration | 20 |
 | AC-ONL-05 | Invitations expire, can be cancelled, and cannot be joined twice; a second active game is refused. | Test | 20 |
+| AC-SEC-01 | The `security` CI job passes, and there are no open Critical or High findings of the `security` agent. | Inspection | 9 onwards |
+| AC-SEC-02 | These attacks fail and each has its test: reading or changing another user's games, mistakes and account; expired, forged and unsigned tokens; password guessing beyond the rate limit; engine commands hidden in a FEN; oversized PGN and messages; HTML in usernames and PGN; connecting to someone else's online game; moving for the opponent, out of turn or after the end; connecting from another origin. | Test, demonstration | 21 |
 | AC-CORE-01 | Every demonstration of items 13 to 20 is repeated on a clean installation and NFR-PERF-06 is measured. | Demonstration, measurement | 21 |
 | AC-STAT-01 | On a prepared dataset, every number of the statistics matches a hand calculation, with each filter. | Test | 22 |
 | AC-STAT-02 | The home recommendations follow the bot rating, the weakest phase and the mistakes due; a new player sees the empty-state messages. | Demonstration | 22 |
@@ -1344,7 +1405,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/test-stockfish -Co
 - Teaching the rules of chess (AS-05).
 - An administration panel.
 - Cheat detection in online games.
-- Takebacks against the bot, premoves and network lag compensation.
+- Takebacks outside trainer mode, premoves and network lag compensation.
 - Correspondence games (days per move).
 
 ---
@@ -1359,18 +1420,18 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 1 | Repository: GPL v3, `.gitignore`, README, `docs/` | Must | ✅ |
 | 2 | Development Dockerfiles and `docker-compose.yml` (frontend and backend), `.env.example` | Must | ⬜ |
 | 3 | Frontend base project (Vite, React, TypeScript, Tailwind, Oxlint) | Must | ✅ |
-| 4 | Backend base project (Spring Initializr, Web only) with `GET /api/health` | Must | ⬜ |
+| 4 | Backend base project (uv, FastAPI, configuration, Ruff, mypy, pytest) with `GET /api/health` | Must | ⬜ |
 | 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up | Must | ⬜ |
 | 6 | Engine pool and test endpoint ([7.5](#75-test-endpoint)) | Must | ⬜ |
 | 7 | Board in the frontend connected to the test endpoint | Must | ⬜ |
 | 8 | Closing criterion of the phase ([14.2](#142-initial-phase-item-8)); tag `v0-spike` | Must | ⬜ |
-| 9 | CI and `.gitattributes` | Must | ⬜ |
-| 10 | AI workspace: `AGENTS.md`, `CLAUDE.md`, agents and skills | Must | ⬜ |
+| 9 | CI (with the security job), Dependabot and `.gitattributes` | Must | ⬜ |
+| 10 | AI workspace: `AGENTS.md`, `CLAUDE.md`, agents and skills | Must | ✅ |
 | **Phase 1: design** | | | |
 | 11 | Design system with Stitch, base components, layout and header | Must | ⬜ |
-| 12 | Internationalisation (Spanish and English) and theme | Must | ⬜ |
+| 12 | Internationalisation (Spanish and English), theme, and board and piece styles | Must (board styles Should) | ⬜ |
 | **Phase 2: core** | | | |
-| 13 | Database, Flyway, accounts, guests, rate limits | Must | ⬜ |
+| 13 | Database, Alembic, accounts, guests, rate limits | Must | ⬜ |
 | 14 | Play against the bot: levels, player and guest games, history; test endpoint removed | Must | ⬜ |
 | 15 | Ratings and calibration | Must | ⬜ |
 | 16 | Analysis, classification and opening catalogue | Must | ⬜ |
@@ -1378,7 +1439,7 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 18 | Trainer mode | Must | ⬜ |
 | 19 | Mistake bank and practice | Must | ⬜ |
 | 20 | Online play by invitation | Must | ⬜ |
-| 21 | End-to-end testing and polish of the core; tag `v1-core` | Must | ⬜ |
+| 21 | End-to-end testing, attack scenarios and polish of the core; tag `v1-core` | Must | ⬜ |
 | **Phase 3: Should** | | | |
 | 22 | Statistics and recommendations | Should | ⬜ |
 | 23 | Games in progress | Should | ⬜ |
@@ -1413,16 +1474,17 @@ There is no calendar. The defence is in June 2027; progress is reviewed at the c
 | ID | Risk | Mitigation |
 |---|---|---|
 | RSK-01 | The scope is large for the time left, with exams in between. | MoSCoW and a cut order; agents build the application while the author builds the engine; progress reviewed at each item. |
-| RSK-02 | Online play (clocks, disconnections) is the most complex feature. | Invitation only; the server decides everything with `chesslib`; restarts abort games; matchmaking is Could. |
+| RSK-02 | Online play (clocks, disconnections) is the most complex feature. | Invitation only; the server decides everything with python-chess; restarts abort games; matchmaking is Could. |
 | RSK-03 | The production host has too little CPU for the engines. | Separate pools; NFR-PERF measured in item 21; host chosen with minimum resources (NFR-DEP-08). |
 | RSK-04 | The classification feels wrong to the user. | Configurable thresholds tuned on 20 sample games (AC-ANA-05). |
 | RSK-05 | Low levels do not feel like their labels. | Configurable parameters and the match script (AC-PLAY-06). |
 | RSK-06 | AI-generated code drifts from the requirements or has defects. | Requirements first, `reviewer` agent, tests, Definition of Done, author review of every diff. |
-| RSK-07 | Spring Boot 4 differs from older guides. | Official documentation; versions managed by Spring Boot. |
+| RSK-07 | Python finds fewer errors before running than a compiled language. | Strict types with mypy, validation with Pydantic, Ruff and tests in CI and before every delivery. |
 | RSK-08 | Windows line endings break scripts in containers. | `.gitattributes` (NFR-DEP-03); CI on Linux. |
 | RSK-09 | A dependency or dataset turns out to have an incompatible licence. | Licence checked before adding (NFR-LEG-02). |
 | RSK-10 | Free hosting tiers sleep or run out of quota during the demo. | Host decided before the demo, with a paid plan if needed (D-29). |
 | RSK-11 | The custom engine takes longer than planned. | Started early in parallel; minimum version is Should, improvements are Could. |
+| RSK-12 | A blocking operation in the backend stops every request, because it is a single process. | Asynchronous libraries; heavy work in threads (NFR-DEP-09); analysis in its own engine pool; NFR-PERF measured. |
 
 ---
 
@@ -1433,7 +1495,7 @@ There is no calendar. The defence is in June 2027; progress is reviewed at the c
 1. Edit the affected rows. IDs are never reused or renumbered; a dropped requirement keeps its row, marked *Removed*, with the reason.
 2. If the change takes or changes a decision, add a decision to [decisions.md](decisions.md) with its alternatives and reason, and reference it.
 3. Update everything that depends on the change in the same edit: search its ID and its topic across this document (use cases, feature map, API, data model, configuration, acceptance criteria, plan, risks).
-4. Raise the version: patch (1.0.x) for wording; minor (1.x) for new or changed requirements within the scope; major (x.0) for changes of scope or priorities.
+4. Raise the version: patch (1.0.x) for wording; minor (1.x) for new or changed requirements within the scope; major (x.0) for changes of scope or priorities. Ticking the status of an item in section 16 is not a change of the document and does not raise the version.
 5. Add a row to the history below.
 6. If the rules for AI agents change ([section 13](#13-ai-assisted-development)), update `AGENTS.md`, `CLAUDE.md`, the agents and the skills in the same commit.
 7. Mention the change in the devlog entry of the session.
@@ -1446,3 +1508,8 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 |---|---|---|
 | 0.1 | 2026-11-09 | First draft, written from AGENTS.md and the documents in `docs/`. |
 | 1.0 | 2026-11-10 | Baseline approved by the author. Absorbed `roadmap.md`, `architecture.md`, `ai-usage.md` and `third-party-licenses.md`, which were removed. Resolved every open question of 0.1. Added: guest access, Spanish and English interface, ten bot levels, three ratings with calibration, server-side analysis with chess.com-style categories and Lichess formulas, mistake bank, online play by invitation, statistics with recommendations, Show mode driven by the browser, CI, AI agents and the new plan. IDs were renumbered once; from this version they are stable. Decisions D-18 to D-38. |
+| 1.1 | 2026-11-10 | Added board themes and piece sets chosen by the user (FR-PREF-09 to FR-PREF-13, AC-PREF-03), with their licences. Decision D-39. |
+| 1.2 | 2026-11-10 | AI workspace (item 10): the `design` agent is read-only; new section 13.5 on how the rules are enforced; AC-INFRA-02 made precise; ticking plan status does not raise the version. Decision D-40. |
+| 2.0 | 2026-12-27 | Backend changed from Spring Boot to Python and FastAPI, with python-chess, SQLAlchemy and Alembic; own JSON protocol over WebSocket; single process (NFR-DEP-09). Illegal positions are rejected (TEST-08). Added the `security` agent, CI security job and attack scenarios (NFR-SEC-12 to NFR-SEC-15, AC-SEC-01, AC-SEC-02), and section 13.6 on context and models. Features, screens and tables unchanged. Decisions D-41 to D-44. |
+| 2.1 | 2026-12-27 | Undo in trainer mode (FR-TRN-11, AC-TRN-03, its endpoint and the code `NOTHING_TO_UNDO`); takebacks stay out of scope elsewhere. Decision D-45. |
+| 2.2 | 2026-12-27 | Assisted games do not feed the mistake bank (FR-MIS-01, AC-MIS-01). Decision D-46. |
