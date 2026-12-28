@@ -1,0 +1,16 @@
+# Dependabot only proposes updates of vulnerable dependencies (requirements, section 12.2).
+# A limit of 0 turns version updates off, because upgrades are deliberate changes (section 11.4).
+# Security updates have their own limit and are turned on in the repository settings.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly # Required by the file format.
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

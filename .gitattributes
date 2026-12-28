@@ -1,0 +1,3 @@
+# Scripts that run in containers need LF line endings, also on Windows (NFR-DEP-03).
+*.sh text eol=lf
+*.py text eol=lf

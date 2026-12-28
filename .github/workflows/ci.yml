@@ -1,0 +1,197 @@
+# Continuous integration (requirements, section 12.2).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays at 05:23 UTC. Only the security job runs.
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    # Skipped on the schedule, and with it every job that needs it.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.paths.outputs.frontend }}
+      backend: ${{ steps.paths.outputs.backend }}
+      docker: ${{ steps.paths.outputs.docker }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect changed paths
+        id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          frontend=false
+          backend=false
+          docker=false
+          base=""
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            head="$PR_HEAD"
+            # Changes of the pull request since it left the base branch.
+            base="$(git merge-base "$PR_BASE" "$head" || true)"
+          else
+            head="$PUSH_HEAD"
+            # Not an ancestor: first push (all zeros), force push or unknown commit.
+            if git merge-base --is-ancestor "$PUSH_BASE" "$head" 2>/dev/null; then
+              base="$PUSH_BASE"
+            fi
+          fi
+
+          if [ -z "$base" ]; then
+            echo "No usable base commit: every job runs."
+            frontend=true
+            backend=true
+            docker=true
+          else
+            # Without rename detection, a moved file counts in its old and its new folder.
+            files="$(git -c core.quotePath=false diff --name-only --no-renames "$base" "$head")"
+            printf 'Changed files:\n%s\n' "$files"
+            if grep -q '^frontend/' <<<"$files"; then frontend=true; fi
+            if grep -q '^backend/' <<<"$files"; then backend=true; fi
+            if grep -qE '(^|/)Dockerfile$|^docker-compose\.yml$' <<<"$files"; then docker=true; fi
+            if grep -qx '\.github/workflows/ci\.yml' <<<"$files"; then
+              frontend=true
+              backend=true
+              docker=true
+            fi
+          fi
+
+          {
+            echo "frontend=$frontend"
+            echo "backend=$backend"
+            echo "docker=$docker"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The version of frontend/Dockerfile.
+          node-version: "24.24.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # uv as in backend/Dockerfile, and the same Python minor version.
+          version: "0.14.0"
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - run: uv run pytest -m "not stockfish"
+
+  # Runs on every push, pull request and schedule, whatever changed (NFR-SEC-13).
+  # Each check runs even if an earlier one failed, and any failure fails the job.
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        with:
+          # gitleaks reads the whole history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.24.0"
+          # No npm cache here: it would share its key with the frontend job, and
+          # npm audit alone would save an almost empty cache for that job to restore.
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: npm audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Install the backend dependencies
+        id: sync
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        working-directory: backend
+        run: uv sync --locked
+      - name: pip-audit
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        working-directory: backend
+        run: uv run pip-audit
+      # The official image, not gitleaks-action, whose licence is not MIT.
+      # gitleaks exits 0 when git fails, so its output is checked too.
+      - name: gitleaks
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          status=0
+          output="$(docker run --rm --network none \
+            --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --redact --no-banner --no-color --verbose /repo 2>&1)" || status=$?
+          printf '%s\n' "$output"
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          if grep -qE 'fatal:| ERR ' <<<"$output" || ! grep -qE ' [1-9][0-9]* commits scanned' <<<"$output"; then
+            echo "::error::gitleaks did not scan the history."
+            exit 1
+          fi
+
+  docker:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose build
