@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.2, 2026-12-27.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.2.1, 2026-12-28.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -1158,7 +1158,7 @@ checkmate/
 │   ├── src/checkmate/
 │   │   ├── main.py             # application factory and lifespan
 │   │   ├── common/             # errors, configuration, database, security
-│   │   └── <feature>/          # auth, users, engine, bot, games, ratings, analysis, trainer, mistakes, online, stats, openings
+│   │   └── <feature>/          # health, auth, users, engine, bot, games, ratings, analysis, trainer, mistakes, online, stats, openings
 │   ├── migrations/             # Alembic
 │   └── tests/                  # mirrors src/checkmate
 ├── engine/                     # custom engine, written by the author only
@@ -1206,7 +1206,7 @@ An item is done when:
 
 1. Its requirements are implemented as written here.
 2. Each Must requirement has its automated test or demonstration scenario.
-3. Lint, build and tests pass locally (run by the agents) and CI is green.
+3. Lint, build and tests pass locally (run by the agents) and CI is green (from item 9 on, which creates it).
 4. The `reviewer` agent has reviewed the change against this document with no blocking findings, and so has the `security` agent in the items of NFR-SEC-12.
 5. The documentation is up to date: this document if anything changed ([section 18](#18-change-management-and-history)), a devlog entry, and a decision in `decisions.md` if one was taken.
 6. The author has reviewed the diff and committed it.
@@ -1420,7 +1420,7 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 1 | Repository: GPL v3, `.gitignore`, README, `docs/` | Must | ✅ |
 | 2 | Development Dockerfiles and `docker-compose.yml` (frontend and backend), `.env.example` | Must | ⬜ |
 | 3 | Frontend base project (Vite, React, TypeScript, Tailwind, Oxlint) | Must | ✅ |
-| 4 | Backend base project (uv, FastAPI, configuration, Ruff, mypy, pytest) with `GET /api/health` | Must | ⬜ |
+| 4 | Backend base project (uv, FastAPI, configuration, Ruff, mypy, pytest) with `GET /api/health` | Must | ✅ |
 | 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up | Must | ⬜ |
 | 6 | Engine pool and test endpoint ([7.5](#75-test-endpoint)) | Must | ⬜ |
 | 7 | Board in the frontend connected to the test endpoint | Must | ⬜ |
@@ -1438,7 +1438,7 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 17 | Review mode (players and guests) | Must | ⬜ |
 | 18 | Trainer mode | Must | ⬜ |
 | 19 | Mistake bank and practice | Must | ⬜ |
-| 20 | Online play by invitation | Must | ⬜ |
+| 20 | Online play by invitation. Before its WebSocket tests, choose the HTTP test client: HTTPX or `httpx2` ([devlog](devlog.md), 2026-12-28) | Must | ⬜ |
 | 21 | End-to-end testing, attack scenarios and polish of the core; tag `v1-core` | Must | ⬜ |
 | **Phase 3: Should** | | | |
 | 22 | Statistics and recommendations | Should | ⬜ |
@@ -1513,3 +1513,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.0 | 2026-12-27 | Backend changed from Spring Boot to Python and FastAPI, with python-chess, SQLAlchemy and Alembic; own JSON protocol over WebSocket; single process (NFR-DEP-09). Illegal positions are rejected (TEST-08). Added the `security` agent, CI security job and attack scenarios (NFR-SEC-12 to NFR-SEC-15, AC-SEC-01, AC-SEC-02), and section 13.6 on context and models. Features, screens and tables unchanged. Decisions D-41 to D-44. |
 | 2.1 | 2026-12-27 | Undo in trainer mode (FR-TRN-11, AC-TRN-03, its endpoint and the code `NOTHING_TO_UNDO`); takebacks stay out of scope elsewhere. Decision D-45. |
 | 2.2 | 2026-12-27 | Assisted games do not feed the mistake bank (FR-MIS-01, AC-MIS-01). Decision D-46. |
+| 2.2.1 | 2026-12-28 | Wording: `health` added to the list of backend feature packages (section 11.7); the CI condition of the Definition of Done applies from item 9 on (section 12.3); reminder about the HTTP test client in item 20 (section 16). No decision. |

@@ -15,6 +15,14 @@ One entry per work session, most recent first. It is the raw material for the th
 
 ---
 
+## 2026-12-28 · Backend · Plan item 4
+**Done:** created `backend/` with uv, Python 3.13, FastAPI, pydantic-settings, Ruff (with the `S` rules), mypy in strict mode and pytest. `GET /api/health` works, and `api.docs-enabled` (`API__DOCS_ENABLED`) turns off `/docs`, `/redoc` and `/openapi.json`. 26 tests pass; Ruff and mypy are clean. Requirements 2.2.1 (`health` in the package list of section 11.7, CI required from item 9 on, reminder in item 20). Start command, from `backend/`: `uv run uvicorn checkmate.main:create_app --factory --host 127.0.0.1 --port 8080 --workers 1`. By agreement with the author, only `api.docs-enabled` is declared for now; the common error format (section 7.2) and CORS come in item 6. The author ran the tests and the server on Windows, checked `/api/health` and `/docs`, and committed the code: item 4 is done.
+**Problems:** the review found two. mypy would fail with two test files of the same name in different folders: fixed with explicit package bases. A misspelled `API__` variable was ignored and left the documentation public: now the application refuses to start. A mistake in the group name itself is still expected to go unnoticed (not tested), so the deployment should check that `/docs` answers 404.
+**Decisions:** none.
+**AI:** the main session planned and the author approved the plan. `backend` implemented; `tester` extended the tests from 13 to 25; `reviewer` found nothing blocking; `backend` fixed its first two findings and added one test. `reviewer` did not run again after those fixes. `docs` updated the requirements and this log.
+**Open question:** the installed Starlette (1.11.2) already deprecates `httpx` in its test client in favour of `httpx2`, which is not in section 11.5 of the requirements. It still works, with a warning; the current tests use `httpx` directly and are not affected. To be decided in item 20, before the WebSocket tests; its row in the plan points here.
+**Next:** item 2 (Dockerfiles and Compose), following the build order of section 16. The backend container must keep one worker (NFR-DEP-09) and listen on `0.0.0.0`.
+
 ## 2026-12-27 · Planning · Requirements 2.2
 **Done:** changed the backend from Spring Boot to Python and FastAPI before writing any code. Added the `security` agent, the CI security job and the attack scenarios of item 21. Agents now read the requirements by sections and each one has its model. Updated README, AGENTS.md, CLAUDE.md, the agents and the skills. The author reviewed the features and added undo in trainer mode, and assisted games no longer feed the mistake bank.
 **Problems:** none. python-chess was tried with a fake engine: it does the UCI handshake, restores options after each use, reads standard error and detects illegal positions. The licences of every backend dependency were read from the installed packages.
