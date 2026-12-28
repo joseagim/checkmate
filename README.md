@@ -39,7 +39,7 @@ Under development, **initial phase**: checking end to end that the browser, the 
 docker compose up
 ```
 
-_Available once the initial phase is complete._
+Today this starts the frontend (http://localhost:5173) and the base backend (http://localhost:8080; its health check is `/api/health`). The application is still under development, and no game can be played yet.
 
 ## Documentation
 

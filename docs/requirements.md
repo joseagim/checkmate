@@ -1418,7 +1418,7 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 |---|---|---|---|
 | **Phase 0: initial phase** | | | |
 | 1 | Repository: GPL v3, `.gitignore`, README, `docs/` | Must | ✅ |
-| 2 | Development Dockerfiles and `docker-compose.yml` (frontend and backend), `.env.example` | Must | ⬜ |
+| 2 | Development Dockerfiles and `docker-compose.yml` (frontend and backend), `.env.example` | Must | ✅ |
 | 3 | Frontend base project (Vite, React, TypeScript, Tailwind, Oxlint) | Must | ✅ |
 | 4 | Backend base project (uv, FastAPI, configuration, Ruff, mypy, pytest) with `GET /api/health` | Must | ✅ |
 | 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up | Must | ⬜ |
