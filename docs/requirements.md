@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.2.2, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.2.3, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -1194,9 +1194,11 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on every push and pull reque
 | `frontend` | `frontend/` changed | `npm ci`, `npm run lint`, `npm run build`, `npm run test` |
 | `backend` | `backend/` changed | `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .`, `uv run pytest -m "not stockfish"` |
 | `security` | Every push, and once a week | `npm audit --audit-level=high`, `uv run pip-audit`, gitleaks |
-| `stockfish-tests` | `backend/` changed | Build the pinned Stockfish (cached), run the tests marked `stockfish` |
+| `stockfish-tests` | `backend/` changed (from item 5) | Build the pinned Stockfish (cached), run the tests marked `stockfish` |
 | `docker` | Dockerfiles or `docker-compose.yml` changed | Build the images |
 | `engine` | `engine/` changed (from item 25) | Build the custom engine and run its perft check |
+
+A change in `ci.yml` itself also runs every job that depends on changed paths, so that CI checks its own changes.
 
 Ruff includes its security rules (`S`), and Dependabot proposes updates of vulnerable dependencies. Dependencies are cached. Commits go directly to `main` (D-10), so CI does not block a commit; it is the safety net. The agents run the same checks locally before finishing a task, and a red pipeline is fixed before any new work.
 
@@ -1421,9 +1423,9 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 2 | Development Dockerfiles and `docker-compose.yml` (frontend and backend), `.env.example` | Must | ✅ |
 | 3 | Frontend base project (Vite, React, TypeScript, Tailwind, Oxlint) | Must | ✅ |
 | 4 | Backend base project (uv, FastAPI, configuration, Ruff, mypy, pytest) with `GET /api/health` | Must | ✅ |
-| 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up | Must | ⬜ |
+| 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up; adds the `stockfish-tests` CI job ([12.2](#122-continuous-integration)) | Must | ⬜ |
 | 6 | Engine pool and test endpoint ([7.5](#75-test-endpoint)) | Must | ⬜ |
-| 7 | Board in the frontend connected to the test endpoint | Must | ⬜ |
+| 7 | Board in the frontend connected to the test endpoint; adds the first Vitest test and removes `--passWithNoTests` from the `test` script of `frontend/package.json` (item 9 adds the script with that flag, because there are no frontend tests yet) | Must | ⬜ |
 | 8 | Closing criterion of the phase ([14.2](#142-initial-phase-item-8)); tag `v0-spike` | Must | ⬜ |
 | 9 | CI (with the security job), Dependabot and `.gitattributes` | Must | ⬜ |
 | 10 | AI workspace: `AGENTS.md`, `CLAUDE.md`, agents and skills | Must | ✅ |
@@ -1515,3 +1517,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.2 | 2026-12-27 | Assisted games do not feed the mistake bank (FR-MIS-01, AC-MIS-01). Decision D-46. |
 | 2.2.1 | 2026-12-28 | Wording: `health` added to the list of backend feature packages (section 11.7); the CI condition of the Definition of Done applies from item 9 on (section 12.3); reminder about the HTTP test client in item 20 (section 16). No decision. |
 | 2.2.2 | 2026-12-29 | Item column of NFR-DEP-01 corrected to 2, 5, 13, because Stockfish arrives in item 5 (section 10.6). The `devops` and `backend` agent files now say how a new environment variable is added. No decision. |
+| 2.2.3 | 2026-12-29 | CI (section 12.2): the `stockfish-tests` job exists from item 5, because there is no Stockfish before it and pytest fails when it selects no tests; a change in `ci.yml` also runs every job that depends on changed paths. Item 5 mentions the job, and item 7 adds the first Vitest test and removes `--passWithNoTests` (section 16). No decision. |
