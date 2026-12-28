@@ -21,7 +21,7 @@ Read the item's requirements and these sections: 2.4 (environment), 5.2 (engine 
 
 - Multi-stage Dockerfiles; base images pinned by tag; Stockfish built from a pinned release tag in two builds (`x86-64-avx2` and `x86-64`).
 - Backend image on Python 3.13 with `uv sync --locked`, one Uvicorn worker (NFR-DEP-09), and a user that is not root.
-- Secrets only through environment variables; `.env` is never committed; `.env.example` lists every variable with a placeholder.
+- Secrets only through environment variables; `.env` is never committed. Every new variable goes in both `docker-compose.yml` and `.env.example` (with a default or placeholder): one that is only in `.env` does not reach the container.
 - Compose services `frontend`, `backend` and `db`; ports 5173, 8080 and 5432 (the database only inside the Compose network); the Vite server with `--host`.
 - LF line endings for every script that runs in a container.
 - CI jobs and triggers exactly as section 12.2, with dependency caches and path filters.

@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.2.1, 2026-12-28.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.2.2, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -997,7 +997,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| NFR-DEP-01 | In development, `docker compose up` starts the frontend, the backend with Stockfish, and PostgreSQL (from item 13). | Must | 2, 13 |
+| NFR-DEP-01 | In development, `docker compose up` starts the frontend, the backend with Stockfish, and PostgreSQL (from item 13). | Must | 2, 5, 13 |
 | NFR-DEP-02 | The backend Dockerfile compiles Stockfish from a fixed release tag of the official repository, in two builds (`x86-64-avx2` and `x86-64`), in a build stage. | Must | 5 |
 | NFR-DEP-03 | A `.gitattributes` file forces LF line endings on scripts that run in containers (`*.sh`, Python scripts). | Must | 9 |
 | NFR-DEP-04 | The backend image runs on Python 3.13, with the exact dependency versions of `uv.lock`. | Must | 2 |
@@ -1514,3 +1514,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.1 | 2026-12-27 | Undo in trainer mode (FR-TRN-11, AC-TRN-03, its endpoint and the code `NOTHING_TO_UNDO`); takebacks stay out of scope elsewhere. Decision D-45. |
 | 2.2 | 2026-12-27 | Assisted games do not feed the mistake bank (FR-MIS-01, AC-MIS-01). Decision D-46. |
 | 2.2.1 | 2026-12-28 | Wording: `health` added to the list of backend feature packages (section 11.7); the CI condition of the Definition of Done applies from item 9 on (section 12.3); reminder about the HTTP test client in item 20 (section 16). No decision. |
+| 2.2.2 | 2026-12-29 | Item column of NFR-DEP-01 corrected to 2, 5, 13, because Stockfish arrives in item 5 (section 10.6). The `devops` and `backend` agent files now say how a new environment variable is added. No decision. |

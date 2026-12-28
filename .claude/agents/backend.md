@@ -59,4 +59,5 @@ End with:
 - Item and requirement IDs covered.
 - Files created or changed, and migrations added.
 - Commands run and their results.
+- New environment variables (name, default or placeholder, meaning), so that `devops` adds them to `docker-compose.yml` and `.env.example`. You do not edit those files.
 - Anything not done, assumptions made, and questions for the author.
