@@ -1,0 +1,32 @@
+# Development environment. Ports are published on this machine only.
+services:
+  backend:
+    build: ./backend
+    # The image command plus reload, which is only wanted in development.
+    # watchfiles is not installed, so Uvicorn polls modification times, which works on Windows mounts.
+    command:
+      - uvicorn
+      - checkmate.main:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8080
+      - --workers=1
+      - --reload
+      - --reload-dir=/app/src
+    environment:
+      API__DOCS_ENABLED: ${API__DOCS_ENABLED:-true}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./backend/src:/app/src:ro
+
+  frontend:
+    build: ./frontend
+    environment:
+      # File events do not cross a Windows bind mount, so Vite has to poll.
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
