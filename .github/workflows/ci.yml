@@ -129,6 +129,50 @@ jobs:
       - run: uv run mypy .
       - run: uv run pytest -m "not stockfish"
 
+  stockfish-tests:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    # Without a cached Stockfish, both builds are compiled first.
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Restore and save are separate steps, so that the build is kept even if the tests fail.
+      # The Dockerfile fixes everything that goes into Stockfish, hence the key.
+      - name: Restore Stockfish
+        id: stockfish
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/stockfish
+          key: stockfish-${{ runner.os }}-${{ hashFiles('backend/Dockerfile') }}
+      - name: Build Stockfish
+        if: steps.stockfish.outputs.cache-hit != 'true'
+        run: docker build --target stockfish --output "type=local,dest=$RUNNER_TEMP/stockfish" .
+      - name: Save Stockfish
+        if: steps.stockfish.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/stockfish
+          key: ${{ steps.stockfish.outputs.cache-primary-key }}
+      # Where the image has them (FR-ENG-16).
+      - name: Install Stockfish
+        run: |
+          sudo install -m 755 "$RUNNER_TEMP/stockfish/stockfish-x86-64-avx2" \
+            "$RUNNER_TEMP/stockfish/stockfish-x86-64" /usr/local/bin/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - run: uv run pytest -m stockfish
+
   # Runs on every push, pull request and schedule, whatever changed (NFR-SEC-13).
   # Each check runs even if an earlier one failed, and any failure fails the job.
   security:

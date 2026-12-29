@@ -38,7 +38,14 @@ Code organisation and conventions: requirements section 11.7, and the agent file
 | Frontend | `npm run lint`, `npm run build` in `frontend/` | now |
 | Frontend tests | `npm run test` in `frontend/` | item 9 (Vitest) |
 | Backend | `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .`, `uv run pytest -m "not stockfish"` in `backend/` | item 4 |
+| Backend, real Stockfish | `pytest -m stockfish` in a Linux container (command below) | item 5 |
 | Whole system | `docker compose up --build` | item 2 |
+
+The tests marked `stockfish` need Linux, so on Windows they run in a container (Docker 28 or later), from the repository root. On the Windows host they fail on purpose, because the executables are missing.
+
+```powershell
+docker compose build backend; if ($?) { docker run --rm --mount "type=image,source=checkmate-backend,target=/backend-image" -v "${PWD}/backend:/project:ro" -w /project -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e PYTHONDONTWRITEBYTECODE=1 ghcr.io/astral-sh/uv:0.14.0-python3.13-trixie-slim sh -c 'ln -s /backend-image/usr/local/bin/stockfish-* /usr/local/bin/ && uv run --locked pytest -m stockfish -p no:cacheprovider' }
+```
 
 ## Environment
 

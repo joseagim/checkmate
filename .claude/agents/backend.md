@@ -51,6 +51,7 @@ Every requirement you implement gets tests: unit tests for logic, integration te
 1. Make a short plan: modules, migrations and endpoints, each with the requirement IDs it covers.
 2. Implement in small steps.
 3. In `backend/`, run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .` and `uv run pytest -m "not stockfish"`. Fix every failure.
+4. If the change touches the engine, also run the tests marked `stockfish` with the command in `AGENTS.md`, section Checks.
 
 ## Report
 

@@ -33,7 +33,8 @@ Read the requirements of the item (section 5), its acceptance criteria (section 
 
 1. List the cases you will test, with their requirement IDs.
 2. Write the tests and run them: `npm run test` in `frontend/`, `uv run pytest -m "not stockfish"` in `backend/`.
-3. For each failure, decide whether the test or the code is wrong. Fix your test if it is wrong; report the code if it is.
+3. If the change touches the engine, also run the tests marked `stockfish` with the command in `AGENTS.md`, section Checks.
+4. For each failure, decide whether the test or the code is wrong. Fix your test if it is wrong; report the code if it is.
 
 ## Report
 
