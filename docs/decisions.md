@@ -26,6 +26,7 @@ Record of the decisions that shape the project: what was chosen, what other opti
 **Reason:** it decouples the backend language from the engine language, treats both engines the same way and avoids ambiguity with the GPL license, because nothing is linked. See the licences in [requirements.md](requirements.md#115-dependencies-and-licences).
 
 ### D-05 · Stockfish compiled in the Dockerfile
+**Status:** still valid; made concrete in item 5 (2026-12-29). The image carries both builds and picks one at start-up (D-29), instead of one chosen for the server. The version is Stockfish 19, the latest stable release: tag `sf_19`, commit `edb0d9db6731067ec50ce619ff372b463bc4dd5d`. The Dockerfile also checks the commit, because a tag can move. Both builds use plain `make build` and not `profile-build` (PGO): PGO runs the program while compiling, so the AVX2 build would fail on a machine without AVX2, and it takes longer (117 s against 70 s, both builds at once with 4 CPUs) for a small gain (about 4 to 14 % more nodes per second with AVX2, 1 to 3 % without).
 **Decision:** clone the official Stockfish repository and compile it in a stage of the backend Dockerfile, with `ARCH=x86-64-avx2`. If the target server does not support AVX2, use `ARCH=x86-64`.
 **Alternatives:** store the binary in the repository or download a precompiled one.
 **Reason:** reproducible between the development machine and the server, and no third-party code or binaries are added to the repository.

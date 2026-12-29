@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.2.3, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.3, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -308,7 +308,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-ENG-13 | The backend uses only the best move and ignores the ponder move. Before searching it checks with python-chess whether the position has legal moves; if there are none, it answers without calling the engine. | Must | 6 |
 | FR-ENG-14 | When every process of a pool is busy, the request waits up to `engine.pool.acquire-timeout-ms` (5000) for a free one; after that it answers 503 `ENGINE_UNAVAILABLE`. | Must | 6 |
 | FR-ENG-15 | Evaluations are the last score python-chess reports for each line (centipawns or mate), together with its main line, and are converted to White's point of view (`score.white()`), because UCI gives them from the side to move. | Must | 16 |
-| FR-ENG-16 | The backend image contains two Stockfish builds, `x86-64-avx2` and `x86-64`. At start-up the backend checks whether the CPU supports AVX2 (the `avx2` flag in `/proc/cpuinfo`), uses the matching build and logs which one. | Must | 5 |
+| FR-ENG-16 | The backend image contains two Stockfish builds, `x86-64-avx2` and `x86-64`. If `engine.stockfish.path` is set and not empty, the backend uses that executable and detects nothing. Otherwise, at start-up it looks for the whole word `avx2` in the `flags` line of `/proc/cpuinfo` and uses the matching build; if the file is missing or cannot be understood, it uses `x86-64`. It logs which executable it uses. If that executable does not exist, the backend logs an error and still starts. | Must | 5 |
 | FR-ENG-17 | Stockfish and the custom engine use the same mechanism. Each engine type (`STOCKFISH`, `CUSTOM`) has its own pools, configured by its executable path, so adding the custom engine changes no feature code. | Should | 30 |
 
 ### 5.3 Accounts and access
@@ -998,7 +998,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
 | NFR-DEP-01 | In development, `docker compose up` starts the frontend, the backend with Stockfish, and PostgreSQL (from item 13). | Must | 2, 5, 13 |
-| NFR-DEP-02 | The backend Dockerfile compiles Stockfish from a fixed release tag of the official repository, in two builds (`x86-64-avx2` and `x86-64`), in a build stage. | Must | 5 |
+| NFR-DEP-02 | The backend Dockerfile compiles Stockfish from a fixed release tag of the official repository ([section 11.4](#114-technology-and-versions)), in two builds (`x86-64-avx2` and `x86-64`), in a build stage. The build fails if the tag does not point to the expected commit (D-05). | Must | 5 |
 | NFR-DEP-03 | A `.gitattributes` file forces LF line endings on scripts that run in containers (`*.sh`, Python scripts). | Must | 9 |
 | NFR-DEP-04 | The backend image runs on Python 3.13, with the exact dependency versions of `uv.lock`. | Must | 2 |
 | NFR-DEP-05 | Inside its container the Vite development server listens on all interfaces (`--host`). | Must | 2 |
@@ -1062,7 +1062,7 @@ flowchart LR
 | Frontend | React 19, TypeScript (strict), Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`), Oxlint, react-chessboard, chess.js, i18next with react-i18next, Recharts, Vitest |
 | Backend | Python 3.13, uv, FastAPI, Uvicorn, Pydantic 2 with pydantic-settings, SQLAlchemy 2 with asyncpg, Alembic, python-chess 2, PyJWT, bcrypt; pytest, HTTPX, Testcontainers, Ruff, mypy |
 | Database | PostgreSQL 17 |
-| Engines | Stockfish, a fixed release tag chosen in item 5; custom engine in C++ |
+| Engines | Stockfish 19 (release tag `sf_19`); custom engine in C++ |
 | Infrastructure | Docker, Docker Compose, GitHub Actions |
 | Package | Project `checkmate-backend`, Python package `checkmate` |
 
@@ -1115,7 +1115,7 @@ pydantic-settings reads every property from an environment variable: capital let
 | `security.jwt.ttl` | `24h` | Token lifetime |
 | `security.cors.allowed-origin` | `http://localhost:5173` | Frontend origin |
 | `security.ip-hash-salt` | none | Salt for IP hashes |
-| `engine.stockfish.path` | detected (FR-ENG-16) | Stockfish executable |
+| `engine.stockfish.path` | not set or empty: detected (FR-ENG-16), `/usr/local/bin/stockfish-x86-64-avx2` or `/usr/local/bin/stockfish-x86-64` | Stockfish executable; if set, it takes priority over detection |
 | `engine.custom.path` | `/usr/local/bin/checkmate-engine` | Custom engine executable (item 30) |
 | `engine.pool.interactive-size`, `engine.pool.analysis-size` | `1`, `1` | Pool sizes |
 | `engine.pool.acquire-timeout-ms` | `5000` | Wait for a free process |
@@ -1518,3 +1518,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.2.1 | 2026-12-28 | Wording: `health` added to the list of backend feature packages (section 11.7); the CI condition of the Definition of Done applies from item 9 on (section 12.3); reminder about the HTTP test client in item 20 (section 16). No decision. |
 | 2.2.2 | 2026-12-29 | Item column of NFR-DEP-01 corrected to 2, 5, 13, because Stockfish arrives in item 5 (section 10.6). The `devops` and `backend` agent files now say how a new environment variable is added. No decision. |
 | 2.2.3 | 2026-12-29 | CI (section 12.2): the `stockfish-tests` job exists from item 5, because there is no Stockfish before it and pytest fails when it selects no tests; a change in `ci.yml` also runs every job that depends on changed paths. Item 5 mentions the job, and item 7 adds the first Vitest test and removes `--passWithNoTests` (section 16). No decision. |
+| 2.3 | 2026-12-29 | Changed requirements: FR-ENG-16 and NFR-DEP-02. Stockfish 19 (`sf_19`) fixed as the engine version (section 11.4), with its commit checked in the build (NFR-DEP-02). FR-ENG-16 and `engine.stockfish.path` (section 11.6) say what happens when the path is set or empty, when AVX2 cannot be detected and when the executable does not exist. D-05 updated; no new decision. |
