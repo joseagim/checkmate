@@ -12,6 +12,12 @@ def anyio_backend() -> str:
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the configuration of the developer's machine out of the tests."""
-    # `API` is the same group of properties written as one JSON value.
-    monkeypatch.delenv("API", raising=False)
-    monkeypatch.delenv("API__DOCS_ENABLED", raising=False)
+    # `API`, `ENGINE` and `ENGINE__STOCKFISH` are groups of properties written as one JSON value.
+    for name in (
+        "API",
+        "API__DOCS_ENABLED",
+        "ENGINE",
+        "ENGINE__STOCKFISH",
+        "ENGINE__STOCKFISH__PATH",
+    ):
+        monkeypatch.delenv(name, raising=False)

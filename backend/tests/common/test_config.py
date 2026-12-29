@@ -1,5 +1,7 @@
 """Tests of the configuration."""
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -40,3 +42,39 @@ def test_misspelled_api_property_is_rejected(monkeypatch: pytest.MonkeyPatch) ->
         Settings()
 
     assert [detail["loc"] for detail in error.value.errors()] == [("api", "doc_enabled")]
+
+
+def test_stockfish_path_is_not_set_by_default() -> None:
+    """FR-ENG-16: without `engine.stockfish.path` the executable is detected."""
+    assert Settings().engine.stockfish.path is None
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("/opt/stockfish", Path("/opt/stockfish")), ("", None)]
+)
+def test_stockfish_path_is_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: Path | None
+) -> None:
+    """FR-ENG-16, NFR-MNT-04: `ENGINE__STOCKFISH__PATH` is read, and empty counts as not set."""
+    monkeypatch.setenv("ENGINE__STOCKFISH__PATH", value)
+
+    assert Settings().engine.stockfish.path == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "location"),
+    [
+        ("ENGINE__STOCKFISH__PAHT", ("engine", "stockfish", "paht")),
+        ("ENGINE__STOKFISH__PATH", ("engine", "stokfish")),
+    ],
+)
+def test_misspelled_engine_property_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, name: str, location: tuple[str, ...]
+) -> None:
+    """NFR-MNT-04: a misspelled name stops the start-up instead of being ignored."""
+    monkeypatch.setenv(name, "/opt/stockfish")
+
+    with pytest.raises(ValidationError) as error:
+        Settings()
+
+    assert [detail["loc"] for detail in error.value.errors()] == [location]

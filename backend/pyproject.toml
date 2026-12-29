@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Backend of CheckMate, a web application to learn and improve at chess"
 requires-python = "==3.13.*"
 dependencies = [
+    "chess>=2.1.0",
     "fastapi>=0.169.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",

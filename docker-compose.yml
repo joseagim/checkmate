@@ -15,6 +15,8 @@ services:
       - --reload-dir=/app/src
     environment:
       API__DOCS_ENABLED: ${API__DOCS_ENABLED:-true}
+      # No value: passed only when set in .env or in the shell. Unset or empty means detected.
+      ENGINE__STOCKFISH__PATH:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
