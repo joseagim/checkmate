@@ -17,6 +17,14 @@ services:
       API__DOCS_ENABLED: ${API__DOCS_ENABLED:-true}
       # No value: passed only when set in .env or in the shell. Unset or empty means detected.
       ENGINE__STOCKFISH__PATH:
+      # Also passed only when set, but here an empty value is an error. Defaults live in the backend.
+      ENGINE__POOL__INTERACTIVE_SIZE:
+      ENGINE__POOL__ACQUIRE_TIMEOUT_MS:
+      ENGINE__TIMEOUT_MARGIN_MS:
+      ENGINE__RETRIES:
+      ENGINE__START_TIMEOUT_MS:
+      SECURITY__CORS__ALLOWED_ORIGIN:
+      API__MAX_BODY_BYTES:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
