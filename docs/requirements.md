@@ -1423,7 +1423,7 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 2 | Development Dockerfiles and `docker-compose.yml` (frontend and backend), `.env.example` | Must | ✅ |
 | 3 | Frontend base project (Vite, React, TypeScript, Tailwind, Oxlint) | Must | ✅ |
 | 4 | Backend base project (uv, FastAPI, configuration, Ruff, mypy, pytest) with `GET /api/health` | Must | ✅ |
-| 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up; adds the `stockfish-tests` CI job ([12.2](#122-continuous-integration)) | Must | ⬜ |
+| 5 | Stockfish in the backend Dockerfile: pinned tag, two builds, detection at start-up; adds the `stockfish-tests` CI job ([12.2](#122-continuous-integration)) | Must | ✅ |
 | 6 | Engine pool and test endpoint ([7.5](#75-test-endpoint)) | Must | ⬜ |
 | 7 | Board in the frontend connected to the test endpoint; adds the first Vitest test and removes `--passWithNoTests` from the `test` script of `frontend/package.json` (item 9 adds the script with that flag, because there are no frontend tests yet) | Must | ⬜ |
 | 8 | Closing criterion of the phase ([14.2](#142-initial-phase-item-8)); tag `v0-spike` | Must | ⬜ |
