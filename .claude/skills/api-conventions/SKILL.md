@@ -27,16 +27,17 @@ Every error answers with its status and:
 { "error": "English message for logs", "code": "ERROR_CODE", "fields": { "field": "CODE" } }
 ```
 
-- `fields` only for validation errors.
+- `fields` only in `VALIDATION_ERROR`; the codes it uses are also in section 7.2.
 - Codes and statuses are those of section 7.2; no others.
-- Invalid JSON or wrong types: 400 `MALFORMED_REQUEST`. A field that breaks its rules: 400 `VALIDATION_ERROR`.
+- A missing body, invalid JSON, a body that is not an object or wrong types: 400 `MALFORMED_REQUEST`. A field that breaks its rules: 400 `VALIDATION_ERROR`.
 - Data of another user: 404 `NOT_FOUND`, never 403.
+- Errors of the framework (unknown path, method not allowed, body too large) use the same format, with their codes of section 7.2.
 - Unexpected errors: 500 `INTERNAL_ERROR`; details only in the log.
 
 ## Backend
 
 - Routers are thin: validate, call the service, return a Pydantic model.
-- Common exception handlers build every error body, and turn FastAPI's 422 into 400 `VALIDATION_ERROR` (broken rule) or `MALFORMED_REQUEST` (invalid JSON or type).
+- Common exception handlers build every error body, and turn FastAPI's 422 into 400 `VALIDATION_ERROR` (broken rule) or `MALFORMED_REQUEST` (unreadable body or wrong type).
 - Integration tests cover each status and error code of the endpoint.
 
 ## Frontend

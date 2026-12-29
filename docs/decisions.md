@@ -241,3 +241,8 @@ Record of the decisions that shape the project: what was chosen, what other opti
 **Decision:** the mistakes of games in which trainer mode was on at any moment do not enter the mistake bank. Those games are still analysed, so they can be reviewed and compared in the statistics.
 **Alternative:** include them, as in requirements 1.0 to 2.1.
 **Reason:** trainer mode is for trying things, and its mistakes can already be undone and corrected on the spot. The bank should hold what the user gets wrong without help.
+
+### D-47 · Engines start in the background
+**Decision:** the engine processes of the pools start in the background with the application, and the API does not wait for them. Each start has a limit of 15 s. A place of the pool without a live process is filled by the next request that takes it, with no retry loop in the background (FR-ENG-18).
+**Alternatives:** wait for the engine during the start-up of the application; restart it in a background loop with growing waits.
+**Reason:** a broken engine must not affect the features that do not use it, and the backend recovers without a restart when the engine works again. The limit comes from item 5: a warm start takes 0.36 to 0.53 s, but a cold one took 5.8 s, and a limit of 10 s had failed in a test. Known cost: during a cold start longer than `engine.pool.acquire-timeout-ms` a request can get a 503 and must be repeated (FR-INIT-07), and an engine that hangs at start in both attempts takes about 30 s to give the 503. A browser that disconnects does not cancel the search, because Uvicorn does not cancel the request: the search ends within `movetime` plus the margin and its answer is dropped.

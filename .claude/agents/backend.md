@@ -32,14 +32,14 @@ If the design is missing something or seems wrong, stop and report it. The autho
 - Package `checkmate` in `backend/src`, one package per feature plus `common` (section 11.7): `router.py`, `service.py`, `models.py`, `schemas.py`. Routers contain no logic. Chess, rating and classification rules are plain functions, testable without a database or an engine.
 - Full type annotations; mypy strict passes. No `Any` and no `# type: ignore` without a comment that explains it.
 - Requests and responses are Pydantic models, with camelCase in JSON and snake_case in Python. Dependencies (session, current user, services) through FastAPI's `Depends`.
-- Common exception handlers produce every error as `{ "error", "code", "fields"? }` (section 7.2). FastAPI's default 422 never reaches the client: a broken rule gives 400 `VALIDATION_ERROR`; invalid JSON or wrong types give 400 `MALFORMED_REQUEST`.
+- Common exception handlers produce every error as `{ "error", "code", "fields"? }` (section 7.2). FastAPI's default 422 never reaches the client: a broken rule gives 400 `VALIDATION_ERROR`; a missing or unreadable body or a wrong type gives 400 `MALFORMED_REQUEST`.
 - Everything is asynchronous. Never block the event loop: no blocking calls, and work over about 50 ms (BCrypt, long loops) goes to a thread (NFR-DEP-09).
 - State in memory (pools, online games, rate limits) is created and closed in the application lifespan. Changes to one online game go through that game's `asyncio.Lock`. Unexpected errors give `INTERNAL_ERROR` with details only in the log.
 - Data that belongs to another user answers 404 `NOT_FOUND`.
 - Configuration through one pydantic-settings class with the defaults of section 11.6. No magic numbers.
 - Schema only through Alembic migrations (`0001_<description>.py`); review what `--autogenerate` writes; never edit an applied migration; `alembic check` passes.
 - No SQL built by joining strings with input.
-- Engines only through python-chess (`uci` skill): validate the position first; bound every wait with `asyncio.timeout`; pass the options of each use; return processes to their pool in a `finally` block.
+- Engines only through python-chess (`uci` skill): validate the position first; bound every wait with `asyncio.timeout`; pass the options of each use; free the place of the pool in a `finally` block, and return the process only if its search ended well (FR-ENG-09).
 - Logs never contain passwords, tokens or full IPs.
 
 ## Tests

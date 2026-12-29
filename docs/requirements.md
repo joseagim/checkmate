@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.3, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.4, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -185,6 +185,7 @@ Access by feature:
 
 - **Browsers.** Current Chrome, Edge and Firefox on desktop (Must); the same browsers on mobile phones (Should).
 - **Development.** Windows 11 with PowerShell and Docker Desktop. Python 3.13 and its packages are managed with `uv`, which installs that Python version by itself. Node `^20.19.0` or `>=22.12.0`. Everything runs with `docker compose up` (NFR-DEP-01).
+- **Backend on Windows outside Docker.** The engine works with Uvicorn without `--reload` and with `ENGINE__STOCKFISH__PATH` pointing to a Windows build of Stockfish. With `--reload`, Uvicorn uses an event loop that cannot start processes: the API starts, but the engine endpoints answer 503 and the log says why. Development of the engine with reload is done in Docker.
 - **Production.** The frontend is deployed on Vercel with the author's domain managed in Cloudflare. The backend and the database are deployed when the demo needs them; the host is chosen then (D-29). The requirements keep the backend portable to any host that runs a Linux x86-64 container (NFR-DEP).
 - **Ports in development.** Frontend 5173, backend 8080, database 5432 inside the Compose network only.
 
@@ -293,15 +294,15 @@ How the backend runs and talks to engines. It applies to every feature that uses
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
-| FR-ENG-01 | The backend keeps pools of long-lived engine processes that are not closed between requests. Each use takes a process from a pool and returns it when done. | Must | 6 |
+| FR-ENG-01 | The backend keeps pools of long-lived engine processes that are not closed between requests. Each use takes a process from a pool and returns it when done (FR-ENG-09). | Must | 6 |
 | FR-ENG-02 | There are two pools per engine: the interactive pool (bot moves, trainer) and the analysis pool (FR-ANA). Sizes: `engine.pool.interactive-size` (1) and `engine.pool.analysis-size` (1). Analysis never takes processes from the interactive pool, so playing is never slowed down by analysis. The analysis pool is created in item 16. | Must | 6, 16 |
 | FR-ENG-03 | More capacity is obtained by more processes, never by more threads per process. | Must | 6 |
-| FR-ENG-04 | When a process starts, the backend opens it with python-chess (`chess.engine.popen_uci`), which does the UCI handshake, and sets `Threads=1` and `Hash=64`. Only when the engine is ready does the process join its pool. | Must | 6 |
+| FR-ENG-04 | When a process starts, the backend opens it with python-chess (`chess.engine.popen_uci`), which does the UCI handshake, and sets `Threads=1` and `Hash=64`. Only when the engine then answers `readyok`, within the limit of FR-ENG-18, does the process join its pool. | Must | 6 |
 | FR-ENG-05 | Each use passes the options it needs (level options) and the number of lines (`multipv`) to the python-chess call, which restores the previous options for the next use. No use depends on options left by another. | Must | 6 |
-| FR-ENG-06 | Requests carry no engine state. Each search receives the full position (FEN); the backend keeps no game state inside engine processes. | Must | 6 |
+| FR-ENG-06 | Requests carry no engine state. Each search receives the full position (FEN); the backend keeps no game state inside engine processes. Every move search is sent as a new game (`ucinewgame`), which costs about 11 ms. | Must | 6 |
 | FR-ENG-07 | A search receives the validated position and a time limit (`chess.engine.Limit(time=...)`), which python-chess sends as `position` and `go movetime <ms>`, and ends with the engine's `bestmove`. | Must | 6 |
 | FR-ENG-08 | The backend waits for `bestmove` at most `movetime` plus `engine.timeout-margin-ms` (2000). | Must | 6 |
-| FR-ENG-09 | If a process closes or does not answer in time, the backend discards it, starts a new one and repeats the request up to `engine.retries` (1) times. If it still fails, the API answers 503 `ENGINE_UNAVAILABLE` and the failure is logged. | Must | 6 |
+| FR-ENG-09 | An attempt fails if the process cannot be started (FR-ENG-18), closes, does not answer in time, or answers with an illegal move or no move. The backend then discards the process, starts a new one and repeats the request up to `engine.retries` (1) times. If it still fails, the API answers 503 `ENGINE_UNAVAILABLE` and the failure is logged. A process goes back to its pool only if its search ended well; otherwise it is discarded, also when the search is cancelled. | Must | 6 |
 | FR-ENG-10 | The standard error of every process is always read, so that a full buffer never blocks the engine. python-chess does it; no engine process is started in any other way. | Must | 6 |
 | FR-ENG-11 | When the application stops, every engine process is shut down with `quit`, and killed if it does not exit within 2 s. | Must | 6 |
 | FR-ENG-12 | A move request takes a process for one search. An analysis keeps the same process for the whole game. | Must | 6, 16 |
@@ -310,6 +311,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-ENG-15 | Evaluations are the last score python-chess reports for each line (centipawns or mate), together with its main line, and are converted to White's point of view (`score.white()`), because UCI gives them from the side to move. | Must | 16 |
 | FR-ENG-16 | The backend image contains two Stockfish builds, `x86-64-avx2` and `x86-64`. If `engine.stockfish.path` is set and not empty, the backend uses that executable and detects nothing. Otherwise, at start-up it looks for the whole word `avx2` in the `flags` line of `/proc/cpuinfo` and uses the matching build; if the file is missing or cannot be understood, it uses `x86-64`. It logs which executable it uses. If that executable does not exist, the backend logs an error and still starts. | Must | 5 |
 | FR-ENG-17 | Stockfish and the custom engine use the same mechanism. Each engine type (`STOCKFISH`, `CUSTOM`) has its own pools, configured by its executable path, so adding the custom engine changes no feature code. | Should | 30 |
+| FR-ENG-18 | When the application starts, it starts the engine processes of its pools in the background and does not wait for them, so `GET /api/health` answers at once. A start covers launching the process, the UCI handshake, the options and the engine's `readyok`, and takes at most `engine.start-timeout-ms` (15000); beyond that it is a failed start and the process is killed. A place of the pool without a live process is filled by the next request that takes it, so the backend recovers without a restart when the executable appears or works again; nothing retries in the background. The executable path is chosen once, at start-up (FR-ENG-16). If the executable does not exist, the engine endpoints answer 503 `ENGINE_UNAVAILABLE` after the retry (FR-ENG-09). See D-47. | Must | 6 |
 
 ### 5.3 Accounts and access
 
@@ -690,19 +692,28 @@ Every error answers with the matching status and the body:
 { "error": "Engine unavailable", "code": "ENGINE_UNAVAILABLE" }
 ```
 
-`error` is an English message for logs; `code` is what the frontend translates. Validation errors add `"fields": { "<field>": "<CODE>" }`.
+`error` is an English message for logs; `code` is what the frontend translates. Only `VALIDATION_ERROR` adds `"fields": { "<field>": "<CODE>" }`, with one of these codes for each field that breaks its rules:
+
+| Field code | When |
+|---|---|
+| `REQUIRED` | The field is missing. |
+| `OUT_OF_RANGE` | A number is outside its limits. |
+| `INVALID` | The field breaks any other rule, for example a FEN that breaks TEST-02, TEST-03 or TEST-08. |
+
+Error codes:
 
 | Code | Status | When |
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | A field breaks its rules. |
-| `MALFORMED_REQUEST` | 400 | Invalid JSON or wrong types. |
+| `MALFORMED_REQUEST` | 400 | The body is missing, is not valid JSON or is not a JSON object, or a field has the wrong type. |
 | `INVALID_PGN` | 400 | The PGN cannot be read or has no moves. |
 | `GAME_TOO_LONG` | 400 | More than `pgn.max-plies` plies. |
 | `ILLEGAL_MOVE` | 400 | The move is not legal in the current position. |
 | `UNAUTHENTICATED` | 401 | No token, or an invalid or expired one. |
 | `INVALID_CREDENTIALS` | 401 | Wrong username or password. |
-| `NOT_FOUND` | 404 | It does not exist or belongs to another user. |
+| `NOT_FOUND` | 404 | The resource does not exist or belongs to another user, or the path does not exist. A path with an extra trailing slash is a path that does not exist: there is no redirect. |
 | `INVITATION_NOT_AVAILABLE` | 404 | The invitation does not exist, expired, was cancelled or was accepted. |
+| `METHOD_NOT_ALLOWED` | 405 | The path exists, but not with this method. The `Allow` header lists the allowed ones. |
 | `USERNAME_TAKEN` | 409 | The username already exists. |
 | `GAME_FINISHED` | 409 | The game has already ended. |
 | `ONLINE_GAME_ACTIVE` | 409 | The player already has an active online game. |
@@ -710,6 +721,7 @@ Every error answers with the matching status and the body:
 | `CALIBRATION_DONE` | 409 | Calibration was already completed. |
 | `TRAINER_NOT_ALLOWED` | 409 | Trainer requested in a calibration or online game, or a trainer action in a game with the trainer off. |
 | `NOTHING_TO_UNDO` | 409 | The user has no move to take back. |
+| `REQUEST_TOO_LARGE` | 413 | The request body is larger than `api.max-body-bytes` (NFR-SEC-16). |
 | `GUEST_REVIEW_LIMIT` | 429 | The guest's daily review was already used. |
 | `RATE_LIMITED` | 429 | Too many requests from this IP. |
 | `INTERNAL_ERROR` | 500 | Unexpected error; details only in the log. |
@@ -862,10 +874,10 @@ Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLA
 |---|---|---|---|
 | TEST-01 | `POST /api/test-stockfish` with the JSON fields `fen` and `movetime`. Example: `{ "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "movetime": 1000 }`. | Must | 6 |
 | TEST-02 | `fen` is a required string of at most 100 characters, with exactly 6 fields separated by single spaces, and no line breaks or other control characters. | Must | 6 |
-| TEST-03 | Each field has its FEN syntax: piece placement (8 ranks separated by `/`, made of `pnbrqkPNBRQK` and digits `1` to `8`, each rank adding up to 8 squares); side to move (`w` or `b`); castling (`-`, or `K`, `Q`, `k`, `q` in that order, each at most once); en passant (`-` or a square on rank 3 or 6); halfmove clock and fullmove number (non-negative integers, fullmove at least 1). | Must | 6 |
+| TEST-03 | Each field has its FEN syntax: piece placement (8 ranks separated by `/`, made of `pnbrqkPNBRQK` and digits `1` to `8`, each rank adding up to 8 squares); side to move (`w` or `b`); castling (`-`, or `K`, `Q`, `k`, `q` in that order, each at most once); en passant (`-` or a square on rank 3 or 6); halfmove clock (integer from 0 to 150, the limit of the 75-move rule) and fullmove number (integer from 1 to 9999). Both have an upper limit because Stockfish 19 exits when the halfmove clock is over 32767 or the fullmove number over 100000. | Must | 6 |
 | TEST-04 | `movetime` is an optional integer in milliseconds: default 1000, minimum 100, maximum 5000. | Must | 6 |
 | TEST-05 | Response 200 `{ "bestmove": "e7e5" }` in UCI notation, or `{ "bestmove": null }` when the position has no legal moves (FR-ENG-13). | Must | 6 |
-| TEST-06 | Response 400 with code `VALIDATION_ERROR` when `fen` is missing, breaks TEST-02 or TEST-03 or is an illegal position (TEST-08), or `movetime` breaks TEST-04; `MALFORMED_REQUEST` for invalid JSON or types. | Must | 6 |
+| TEST-06 | Response 400 with code `VALIDATION_ERROR` when `fen` is missing, breaks TEST-02 or TEST-03 or is an illegal position (TEST-08), or `movetime` breaks TEST-04; code `MALFORMED_REQUEST` in the cases of [section 7.2](#72-errors). | Must | 6 |
 | TEST-07 | Response 503 `{ "error": "Engine unavailable", "code": "ENGINE_UNAVAILABLE" }` when the engine fails after the retry (FR-ENG-09) or no process is free in time (FR-ENG-14). | Must | 6 |
 | TEST-08 | The backend rejects illegal positions, for example without a king, using python-chess (`Board.is_valid()`), so they never reach an engine. | Must | 6 |
 
@@ -876,7 +888,7 @@ Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLA
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
 | UCI-01 | The backend talks to each engine over the engine's standard input and output, following UCI, only through python-chess (`chess.engine`, asyncio). | Must | 6 |
-| UCI-02 | Options the backend sets: `Threads`, `Hash`, `Skill Level`, `UCI_LimitStrength` and `UCI_Elo`. python-chess sends the rest of the protocol by itself (`uci`, `isready`, `ucinewgame`, `position`, `go movetime`, `MultiPV`, `stop`, `quit`). Each analysis passes its own `game` value, so that the engine receives `ucinewgame` when it starts. | Must | 6 |
+| UCI-02 | Options the backend sets: `Threads`, `Hash`, `Skill Level`, `UCI_LimitStrength` and `UCI_Elo`. python-chess sends the rest of the protocol by itself (`uci`, `isready`, `ucinewgame`, `position`, `go movetime`, `MultiPV`, `stop`, `quit`). Each move search (FR-ENG-06) and each analysis passes its own `game` value, so that the engine receives `ucinewgame` when it starts. | Must | 6 |
 | UCI-03 | The backend reads results as python-chess objects (best move, score, main line) and never parses engine text itself. | Must | 6 |
 | UCI-04 | Moves are in UCI notation: origin and destination squares, plus the promotion piece in lowercase (`e2e4`, `e7e8q`). Castling is the king's move (`e1g1`). python-chess converts between UCI and SAN on the server. | Must | 6, 14 |
 | UCI-05 | Every value written into a command comes from validated input (NFR-SEC-01). | Must | 6 |
@@ -965,7 +977,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 | NFR-SEC-03 | Passwords are stored only as BCrypt hashes (cost 12), computed outside the event loop. | Must | 13 |
 | NFR-SEC-04 | The JWT key comes from `security.jwt.secret` and has at least 256 bits; the backend refuses to start without it. | Must | 13 |
 | NFR-SEC-05 | Secrets come only from environment variables or an `.env` file that is never committed. The repository holds an `.env.example` with placeholder values. | Must | 2, 13 |
-| NFR-SEC-06 | Size limits on PGN text and move lists (`pgn.max-bytes`, `pgn.max-plies`). | Must | 17 |
+| NFR-SEC-06 | Size limits on PGN text and move lists (`pgn.max-bytes`, `pgn.max-plies`), besides the general limit of NFR-SEC-16. | Must | 17 |
 | NFR-SEC-07 | Database access uses SQLAlchemy with bound parameters; SQL is never built by joining strings with user input. | Must | 13 |
 | NFR-SEC-08 | Rate limits (FR-ACC-13) are kept in memory per backend instance and reset on restart. | Should | 13 |
 | NFR-SEC-09 | In online games the server alone decides legality, clocks and results; clients only display. | Must | 20 |
@@ -975,6 +987,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 | NFR-SEC-13 | CI looks for vulnerable dependencies, insecure code patterns and committed secrets ([section 12.2](#122-continuous-integration)). | Must | 9 |
 | NFR-SEC-14 | In item 21 the running application is attacked on purpose with the scenarios of AC-SEC-02. Attacks are run only against the author's own local or test installation. | Must | 21 |
 | NFR-SEC-15 | The automatic API documentation of FastAPI (`/docs`, `/redoc`, `/openapi.json`) is disabled in production (`api.docs-enabled`). | Must | 4 |
+| NFR-SEC-16 | A request body larger than `api.max-body-bytes` (262144) is rejected with 413 `REQUEST_TOO_LARGE`, whether or not the request declares its length. | Must | 6 |
 
 ### 10.4 Usability
 
@@ -1111,6 +1124,7 @@ pydantic-settings reads every property from an environment variable: capital let
 |---|---|---|
 | `database.url` | none; in development `postgresql+asyncpg://checkmate:<password>@db:5432/checkmate` | Database (from item 13) |
 | `api.docs-enabled` | `true`; `false` in production | API documentation pages |
+| `api.max-body-bytes` | `262144` | Largest request body (NFR-SEC-16); leaves room for a PGN of `pgn.max-bytes` inside JSON |
 | `security.jwt.secret` | none | JWT key, at least 256 bits (`SECURITY__JWT__SECRET`) |
 | `security.jwt.ttl` | `24h` | Token lifetime |
 | `security.cors.allowed-origin` | `http://localhost:5173` | Frontend origin |
@@ -1119,6 +1133,7 @@ pydantic-settings reads every property from an environment variable: capital let
 | `engine.custom.path` | `/usr/local/bin/checkmate-engine` | Custom engine executable (item 30) |
 | `engine.pool.interactive-size`, `engine.pool.analysis-size` | `1`, `1` | Pool sizes |
 | `engine.pool.acquire-timeout-ms` | `5000` | Wait for a free process |
+| `engine.start-timeout-ms` | `15000` | Limit for starting an engine process (FR-ENG-18) |
 | `engine.timeout-margin-ms` | `2000` | Margin over `movetime` |
 | `engine.retries` | `1` | Retries after a failure |
 | `bot.min-reply-ms` | `400` | Minimum delay of the bot's reply |
@@ -1313,9 +1328,9 @@ The author chooses the model of the main session (Opus for planning).
 2. `GET http://localhost:8080/api/health` returns `{"status":"UP"}`.
 3. At `http://localhost:5173` a full game against Stockfish is played to the end and the result is shown.
 4. The test endpoint answers the cases below.
-5. With a broken engine (wrong path or a fake engine that exits at once), the endpoint answers 503 after one retry and the log shows the failure.
+5. With a broken engine (wrong path or a fake engine that exits at once), the endpoint answers 503 after one retry, the log shows the failure and `GET /api/health` still answers 200.
 
-| Case | `fen` and `movetime` | Expected |
+| Case | `fen` and `movetime`, or the request | Expected |
 |---|---|---|
 | Normal position | `rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1` | 200 with a legal move for Black |
 | Checkmate | `rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3` | 200 `{"bestmove":null}` |
@@ -1326,9 +1341,15 @@ The author chooses the model of the main session (Opus for planning).
 | Five fields | `8/8/8/8/8/8/8/8 w - - 0` | 400 `VALIDATION_ERROR` |
 | Too long | 101 characters | 400 `VALIDATION_ERROR` |
 | Illegal position | `8/8/8/8/8/8/8/4K3 w - - 0 1` (no black king) | 400 `VALIDATION_ERROR` |
+| Halfmove clock too high | `4k3/8/8/8/8/8/8/4K2R w - - 151 200` | 400 `VALIDATION_ERROR` |
+| Fullmove number too high | `4k3/8/8/8/8/8/8/4K2R w - - 0 10000` | 400 `VALIDATION_ERROR` |
 | `movetime` out of range | 99, or 5001 | 400 `VALIDATION_ERROR` |
 | `movetime` not an integer | `"fast"`, or 1.5 | 400 `MALFORMED_REQUEST` |
+| Body too large | body of 262145 bytes | 413 `REQUEST_TOO_LARGE` |
+| Unknown path | `GET /api/unknown`, or `GET /api/health/` | 404 `NOT_FOUND` |
+| Method not allowed | `GET /api/test-stockfish` | 405 `METHOD_NOT_ALLOWED`, with `Allow: POST` |
 | Engine broken | valid FEN | 503 `ENGINE_UNAVAILABLE` |
+| Engine executable missing | valid FEN | 503 `ENGINE_UNAVAILABLE`, while `GET /api/health` answers 200 |
 
 From PowerShell (`curl` is an alias of `Invoke-WebRequest` there):
 
@@ -1519,3 +1540,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.2.2 | 2026-12-29 | Item column of NFR-DEP-01 corrected to 2, 5, 13, because Stockfish arrives in item 5 (section 10.6). The `devops` and `backend` agent files now say how a new environment variable is added. No decision. |
 | 2.2.3 | 2026-12-29 | CI (section 12.2): the `stockfish-tests` job exists from item 5, because there is no Stockfish before it and pytest fails when it selects no tests; a change in `ci.yml` also runs every job that depends on changed paths. Item 5 mentions the job, and item 7 adds the first Vitest test and removes `--passWithNoTests` (section 16). No decision. |
 | 2.3 | 2026-12-29 | Changed requirements: FR-ENG-16 and NFR-DEP-02. Stockfish 19 (`sf_19`) fixed as the engine version (section 11.4), with its commit checked in the build (NFR-DEP-02). FR-ENG-16 and `engine.stockfish.path` (section 11.6) say what happens when the path is set or empty, when AVX2 cannot be detected and when the executable does not exist. D-05 updated; no new decision. |
+| 2.4 | 2026-12-29 | Engine pool and API errors, before item 6. New: start of the engine processes (FR-ENG-18, `engine.start-timeout-ms`), limit of the request body (NFR-SEC-16, `api.max-body-bytes`, code `REQUEST_TOO_LARGE`), code `METHOD_NOT_ALLOWED`, and the codes used in `fields` (section 7.2). Changed: what counts as a failed attempt and when a process returns to its pool (FR-ENG-09, with FR-ENG-01 and FR-ENG-04); each move search is a new game (FR-ENG-06, UCI-02); upper limits of the FEN counters (TEST-03); `NOT_FOUND` also for unknown paths, and `MALFORMED_REQUEST` made precise (section 7.2, TEST-06); NFR-SEC-06; the backend on Windows outside Docker (section 2.4); new cases in section 14.2. Decision D-47. |
