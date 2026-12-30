@@ -24,7 +24,7 @@ Read the requirements of the item (section 5), its acceptance criteria (section 
 
 - Normal cases, limits and every error case of the contract (each error code of the endpoint).
 - Ownership: another user's data answers 404.
-- Validation: every rule of TEST-02, TEST-03 and the request rules of section 7.3 that apply.
+- Validation: every rule of TEST-02, TEST-03, TEST-08 and the request rules of section 7.3 that apply.
 - Engine-dependent code with the fake UCI engine in `backend/tests/fake_engine/`; tests that need the real Stockfish are marked `@pytest.mark.stockfish`.
 - Security: one test for each finding of the `security` agent, failing before the fix (NFR-SEC-12), and the scenarios of AC-SEC-02 in item 21.
 - Frontend: pure logic in `src/lib`, and the parity of translation keys.

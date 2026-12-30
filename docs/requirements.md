@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.4, 2026-12-29.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.5, 2026-12-30.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -304,7 +304,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-ENG-08 | The backend waits for `bestmove` at most `movetime` plus `engine.timeout-margin-ms` (2000). | Must | 6 |
 | FR-ENG-09 | An attempt fails if the process cannot be started (FR-ENG-18), closes, does not answer in time, or answers with an illegal move or no move. The backend then discards the process, starts a new one and repeats the request up to `engine.retries` (1) times. If it still fails, the API answers 503 `ENGINE_UNAVAILABLE` and the failure is logged. A process goes back to its pool only if its search ended well; otherwise it is discarded, also when the search is cancelled. | Must | 6 |
 | FR-ENG-10 | The standard error of every process is always read, so that a full buffer never blocks the engine. python-chess does it; no engine process is started in any other way. | Must | 6 |
-| FR-ENG-11 | When the application stops, every engine process is shut down with `quit`, and killed if it does not exit within 2 s. | Must | 6 |
+| FR-ENG-11 | When the application stops, every engine process is shut down with `quit`, and killed if it does not exit within 2 s. There are two exceptions, both killed without `quit`: a process whose search is cut by the time limit of the stop (NFR-REL-06), as in FR-ENG-09, and a process that has not finished starting (FR-ENG-18), because it has no work to lose and waiting for it could take longer than that limit. | Must | 6 |
 | FR-ENG-12 | A move request takes a process for one search. An analysis keeps the same process for the whole game. | Must | 6, 16 |
 | FR-ENG-13 | The backend uses only the best move and ignores the ponder move. Before searching it checks with python-chess whether the position has legal moves; if there are none, it answers without calling the engine. | Must | 6 |
 | FR-ENG-14 | When every process of a pool is busy, the request waits up to `engine.pool.acquire-timeout-ms` (5000) for a free one; after that it answers 503 `ENGINE_UNAVAILABLE`. | Must | 6 |
@@ -369,7 +369,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-PLAY-14 | A finished player game is stored with: players, bot engine and level, the user's colour, result, reason, trainer flag, calibration flag, moves, dates of start and end. The player sees their finished games, newest first, and opens any of them in review mode. | Must | 14 |
 | FR-PLAY-15 | The user can flip the board. | Could | 14 |
 | FR-PLAY-16 | The user can download a finished game as a PGN file. | Could | 17 |
-| FR-PLAY-17 | When item 14 is done, the test endpoint `POST /api/test-stockfish` is removed; the bot endpoints replace it and keep its FEN validation (TEST-02, TEST-03). | Must | 14 |
+| FR-PLAY-17 | When item 14 is done, the test endpoint `POST /api/test-stockfish` is removed; the bot endpoints replace it and keep its FEN validation (TEST-02, TEST-03, TEST-08). | Must | 14 |
 
 Levels (defaults of FR-PLAY-03):
 
@@ -686,7 +686,7 @@ Recorded at the close of item 11 (step 4 of [section 6.3](#63-design-system)).
 
 ### 7.2 Errors
 
-Every error answers with the matching status and the body:
+Every error, with the exceptions at the end of this section, answers with the matching status and the body:
 
 ```json
 { "error": "Engine unavailable", "code": "ENGINE_UNAVAILABLE" }
@@ -726,6 +726,11 @@ Error codes:
 | `RATE_LIMITED` | 429 | Too many requests from this IP. |
 | `INTERNAL_ERROR` | 500 | Unexpected error; details only in the log. |
 | `ENGINE_UNAVAILABLE` | 503 | The engine failed after the retry, or no process was free in time. |
+
+Exceptions to the common format. These answers are plain text, because they are produced outside the error handling of the application:
+
+- While the backend is running: a CORS preflight that is rejected (400, from the CORS middleware), and invalid HTTP that Uvicorn rejects by itself (400). The website never gets to read either of them.
+- Only while the backend is stopping: a request cut by the time limit of NFR-REL-06 (500 `Internal Server Error`, from Uvicorn).
 
 ### 7.3 Endpoints
 
@@ -772,7 +777,7 @@ Error codes:
 | `GET /api/endgames`, `POST /api/endgames/{key}/complete` | Player | | `Endgame[]`, 204 | `NOT_FOUND` | 38 (Could) |
 | `GET /api/openings`, `POST /api/openings/{id}/practised` | Player | | `Page<Opening>`, 204 | `NOT_FOUND` | 39 (Could) |
 
-Request rules: `username` and `password` as in FR-ACC-01; `fen` as in TEST-02 and TEST-03; `level` one of `L1` to `L10`; `engine` `STOCKFISH` (default) or `CUSTOM` (from item 30); `color` `WHITE`, `BLACK` or `RANDOM`; `move` a UCI move; `minutes` 1 to 10; `increment` 0 to 3; `pgn` at most `pgn.max-bytes`; `moves` at most `pgn.max-plies` items.
+Request rules: `username` and `password` as in FR-ACC-01; `fen` as in TEST-02, TEST-03 and TEST-08; `level` one of `L1` to `L10`; `engine` `STOCKFISH` (default) or `CUSTOM` (from item 30); `color` `WHITE`, `BLACK` or `RANDOM`; `move` a UCI move; `minutes` 1 to 10; `increment` 0 to 3; `pgn` at most `pgn.max-bytes`; `moves` at most `pgn.max-plies` items.
 
 Response objects (TypeScript notation; `?` means the field may be absent):
 
@@ -967,6 +972,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 | NFR-REL-03 | An unexpected error answers 500 `INTERNAL_ERROR`; its details go only to the log, with a request identifier. | Must | 6 |
 | NFR-REL-04 | The backend logs: start, stop and failure of engine processes and their retries; analysis jobs that fail; online games that are aborted. | Must | 6, 16, 20 |
 | NFR-REL-05 | Analyses that were `PENDING` or `RUNNING` when the backend stopped are queued again when it starts. | Must | 16 |
+| NFR-REL-06 | The backend stops in order within a time limit: Uvicorn runs with `--timeout-graceful-shutdown 3`, both in the `CMD` of `backend/Dockerfile` and in the `command` of `docker-compose.yml`. On stop, the requests in progress have at most 3 s to end; then they are cut and the application closes. An unfinished request, for example one whose body never arrives completely, therefore does not block the stop, and the engine processes get their `quit` (FR-ENG-11). A search still running after those 3 s is cancelled, and its process is discarded and killed instead (FR-ENG-09). A request cut this way does not get the common error format ([section 7.2](#72-errors)). The 3 s plus the 2 s of FR-ENG-11 stay well under the 10 s that Docker waits before it kills the container. See D-48. | Must | 6 |
 
 ### 10.3 Security
 
@@ -1015,7 +1021,7 @@ Performance targets are checked by measurement in the item shown; if one is miss
 | NFR-DEP-03 | A `.gitattributes` file forces LF line endings on scripts that run in containers (`*.sh`, Python scripts). | Must | 9 |
 | NFR-DEP-04 | The backend image runs on Python 3.13, with the exact dependency versions of `uv.lock`. | Must | 2 |
 | NFR-DEP-05 | Inside its container the Vite development server listens on all interfaces (`--host`). | Must | 2 |
-| NFR-DEP-06 | All configuration comes from environment variables, so the same backend image runs on any host. | Must | 2 |
+| NFR-DEP-06 | All configuration comes from environment variables, except the options of the server command ([section 11.6](#116-configuration)), so the same backend image runs on any host. | Must | 2 |
 | NFR-DEP-07 | The frontend's production build is static. The API and WebSocket URLs are set at build time (`VITE_API_URL`, `VITE_WS_URL`). It is deployed on Vercel with the author's domain in Cloudflare. | Must | Deployment |
 | NFR-DEP-08 | The backend host is chosen when the demo needs it (D-29). It must run a Linux x86-64 container with at least 1 CPU and 2 GB of RAM, support WebSockets, not sleep while the demo runs, and reach a PostgreSQL 17 database. Render with Neon is the first candidate. | Must | Deployment |
 | NFR-DEP-09 | The backend runs as a single process (one Uvicorn worker), because engine pools, online games, clocks and rate limits live in its memory. Requests are handled with asyncio; work that would hold the event loop for more than about 50 ms runs in a thread. | Must | 4 |
@@ -1119,6 +1125,8 @@ All compatible with GPL v3 (NFR-LEG-02).
 ### 11.6 Configuration
 
 pydantic-settings reads every property from an environment variable: capital letters, `__` for each dot and `_` for each hyphen (for example `engine.pool.interactive-size` from `ENGINE__POOL__INTERACTIVE_SIZE`). Properties without a default are required.
+
+The options of the server command are not backend properties. The time limit of the stop (NFR-REL-06) is one of them: it lives in the start command of the image (`backend/Dockerfile`) and of Compose (`docker-compose.yml`), and is changed in both together.
 
 | Property | Default | Meaning |
 |---|---|---|
@@ -1454,15 +1462,15 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 11 | Design system with Stitch, base components, layout and header | Must | ⬜ |
 | 12 | Internationalisation (Spanish and English), theme, and board and piece styles | Must (board styles Should) | ⬜ |
 | **Phase 2: core** | | | |
-| 13 | Database, Alembic, accounts, guests, rate limits | Must | ⬜ |
-| 14 | Play against the bot: levels, player and guest games, history; test endpoint removed | Must | ⬜ |
+| 13 | Database, Alembic, accounts, guests, rate limits. Notes on the environment that the engine process receives and on a limit of simultaneous searches per IP ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
+| 14 | Play against the bot: levels, player and guest games, history; test endpoint removed. Notes on a limit of simultaneous searches per IP and on the `Allow` header of paths with several methods ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
 | 15 | Ratings and calibration | Must | ⬜ |
 | 16 | Analysis, classification and opening catalogue | Must | ⬜ |
-| 17 | Review mode (players and guests) | Must | ⬜ |
+| 17 | Review mode (players and guests). Note on PGN files with a FEN tag ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
 | 18 | Trainer mode | Must | ⬜ |
 | 19 | Mistake bank and practice | Must | ⬜ |
 | 20 | Online play by invitation. Before its WebSocket tests, choose the HTTP test client: HTTPX or `httpx2` ([devlog](devlog.md), 2026-12-28) | Must | ⬜ |
-| 21 | End-to-end testing, attack scenarios and polish of the core; tag `v1-core` | Must | ⬜ |
+| 21 | End-to-end testing, attack scenarios and polish of the core; tag `v1-core`. Note on slow request bodies and the limits of the proxy, also for the deployment ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
 | **Phase 3: Should** | | | |
 | 22 | Statistics and recommendations | Should | ⬜ |
 | 23 | Games in progress | Should | ⬜ |
@@ -1541,3 +1549,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.2.3 | 2026-12-29 | CI (section 12.2): the `stockfish-tests` job exists from item 5, because there is no Stockfish before it and pytest fails when it selects no tests; a change in `ci.yml` also runs every job that depends on changed paths. Item 5 mentions the job, and item 7 adds the first Vitest test and removes `--passWithNoTests` (section 16). No decision. |
 | 2.3 | 2026-12-29 | Changed requirements: FR-ENG-16 and NFR-DEP-02. Stockfish 19 (`sf_19`) fixed as the engine version (section 11.4), with its commit checked in the build (NFR-DEP-02). FR-ENG-16 and `engine.stockfish.path` (section 11.6) say what happens when the path is set or empty, when AVX2 cannot be detected and when the executable does not exist. D-05 updated; no new decision. |
 | 2.4 | 2026-12-29 | Engine pool and API errors, before item 6. New: start of the engine processes (FR-ENG-18, `engine.start-timeout-ms`), limit of the request body (NFR-SEC-16, `api.max-body-bytes`, code `REQUEST_TOO_LARGE`), code `METHOD_NOT_ALLOWED`, and the codes used in `fields` (section 7.2). Changed: what counts as a failed attempt and when a process returns to its pool (FR-ENG-09, with FR-ENG-01 and FR-ENG-04); each move search is a new game (FR-ENG-06, UCI-02); upper limits of the FEN counters (TEST-03); `NOT_FOUND` also for unknown paths, and `MALFORMED_REQUEST` made precise (section 7.2, TEST-06); NFR-SEC-06; the backend on Windows outside Docker (section 2.4); new cases in section 14.2. Decision D-47. |
+| 2.5 | 2026-12-30 | Orderly stop and error format, before closing item 6. New: time limit of the stop (NFR-REL-06), an option of the server command (section 11.6, NFR-DEP-06). Changed: FR-ENG-11 names the processes that do not get `quit`; section 7.2 lists the answers without the common error format. Added the missing references to TEST-08 (FR-PLAY-17, section 7.3) and, in items 13, 14, 17 and 21 of the plan, links to the notes of item 6 in the devlog (section 16). Decision D-48. |

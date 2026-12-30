@@ -21,7 +21,7 @@ An endpoint is added or changed in section 7 first, through the `docs` agent and
 
 ## Errors
 
-Every error answers with its status and:
+Every error, with the few exceptions listed at the end of section 7.2, answers with its status and:
 
 ```json
 { "error": "English message for logs", "code": "ERROR_CODE", "fields": { "field": "CODE" } }

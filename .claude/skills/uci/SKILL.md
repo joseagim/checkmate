@@ -93,7 +93,7 @@ UCI moves are origin and destination plus the promotion piece in lowercase: `e2e
 
 ## Pitfalls
 
-- **Validation.** Check length, characters and format (TEST-02, TEST-03) and `board.is_valid()` before using a position. A FEN with a line break and `quit` must be rejected, never repaired (NFR-SEC-01).
+- **Validation.** Check length, characters and format (TEST-02, TEST-03) and `board.is_valid()` (TEST-08) before using a position. A FEN with a line break and `quit` must be rejected, never repaired (NFR-SEC-01).
 - **FEN counters.** python-chess accepts very large halfmove clocks and fullmove numbers, but Stockfish 19 exits (code 1) with them. TEST-03 sets the limits; check them before the search.
 - **Event loop.** Use the asyncio API, never `SimpleEngine`, which blocks.
 - **Leaks.** In a `finally` block, always free the place of the pool: with the process if the search ended well, empty if not (FR-ENG-18 fills it later). On shutdown call `engine.quit()`, and kill the process if it has not exited after 2 s.
