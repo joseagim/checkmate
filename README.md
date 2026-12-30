@@ -36,10 +36,12 @@ Under development, **initial phase**: checking end to end that the browser, the 
 ## Running the project
 
 ```bash
-docker compose up
+docker compose up --build
 ```
 
-Today this starts the frontend (http://localhost:5173) and the base backend (http://localhost:8080; its health check is `/api/health`). The application is still under development, and no game can be played yet.
+Use `--build` whenever the dependencies or a Dockerfile change; otherwise `docker compose up` is enough. The first build takes longer, because it compiles Stockfish.
+
+This starts the frontend (http://localhost:5173) and the backend with Stockfish (http://localhost:8080; its health check is `/api/health`). A game against Stockfish can already be played at http://localhost:5173, on a provisional screen that the final one will replace.
 
 ## Documentation
 

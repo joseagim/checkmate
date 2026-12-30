@@ -37,6 +37,9 @@ services:
     environment:
       # File events do not cross a Windows bind mount, so Vite has to poll.
       CHOKIDAR_USEPOLLING: "true"
+      # No value: passed only when set in .env or in the shell. Unset or empty means the default.
+      # It is the address the browser calls, so change it if the published backend port changes.
+      VITE_API_URL:
     ports:
       - "127.0.0.1:5173:5173"
     volumes:
