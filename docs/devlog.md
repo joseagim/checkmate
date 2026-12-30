@@ -15,6 +15,39 @@ One entry per work session, most recent first. It is the raw material for the th
 
 ---
 
+## 2026-12-30 · Frontend · Plan item 7
+**Status:** item 7 is done. The author played a full game in the browser, committed and pushed, and CI is green.
+**Done:** a board in the browser on which a full game can be played against Stockfish, with react-chessboard 5.12.4 and chess.js 1.4.0. `VITE_API_URL` is in Compose and `.env.example`, and `--passWithNoTests` is gone from the `test` script. Requirements 2.6, approved before the code: FR-INIT-03, 05 and 07 changed, FR-INIT-09 to FR-INIT-12 new, and FR-PLAY-17 extended.
+- Kept for the final application: `api/client.ts`, `lib/chess/` and `components/Board.tsx`.
+- Provisional, deleted in item 14 (FR-PLAY-17): `features/spike/` and `api/testStockfish.ts`, with their tests.
+
+**Design:** the state of the game is its list of moves, not a FEN, because a FEN loses the history that threefold repetition needs. Checkmate is checked before the draws.
+**Checks:** lint and build are clean, 165 Vitest tests pass in 6 files, and `npm audit` finds 0 vulnerabilities. In Chrome, on the Compose system: two full games against real Stockfish (36 half-moves, and 24 after the fixes, both lost by checkmate), 84 checks with mocked answers, a real outage of the backend with its retry, widths of 360 and 1280 px, and emulated touch.
+**Not verified:**
+- Firefox, Safari, a real phone, and the production build in a browser.
+- A real 400 or 503 from the backend on this screen (only mocked).
+- The fifty-move rule on screen (only its unit test).
+- The components have no automated tests, because jsdom and Testing Library are not in section 11.5 of the requirements.
+
+**Problems:** both found by `reviewer` and fixed.
+- Replaying the moves was slow in long games: one drop at 240 half-moves took about 499 ms, and now takes 56 ms (measured in Node).
+- The test of the API client, which is kept, depended on a provisional file.
+
+**Accepted limits:** reloading the page loses the game, and the frontend sets no time limit on its requests.
+**Decided by the author after the review (FR-INIT-11 and FR-INIT-12):**
+- "New game" is not available while the promotion choice is open, because the dialog is modal; it is enough to cancel it.
+- This screen never gets translations or design tokens, because item 14 deletes it.
+
+**To remember:**
+- Item 12: the 32 pieces are all in the tab order, and the announcements of the board library for screen readers are in English (UI-10).
+- Item 14: pieces can already be dragged with the keyboard (25 px per arrow key press).
+- Item 14: the arrows are turned off in `Board.tsx`, and UI-03 needs them.
+- Deployment: a production build with an empty `VITE_API_URL` falls back to `localhost`.
+
+**Decisions:** none.
+**AI:** `docs` (requirements and documentation), `devops` (infrastructure files), `frontend` (the screen), `tester` (tests and checks) and `reviewer`. The first round of `reviewer` found nothing blocking: three findings that should be fixed and two nits. The second round checked the fixes and ran lint, build and the 165 tests: no new findings, ready for the author.
+**Next:** item 8, the closing criterion of the initial phase.
+
 ## 2026-12-29 · Backend · Plan item 6
 **Status:** item 6 is done. The author committed and pushed it in two rounds: the code (5883a25), and then the time limit of the stop, requirements 2.5 and the extended test (afaa0ab). CI was green for both.
 **Done:** engine pool: its places wait in an asyncio queue, the processes start in the background, and a process is kept only after a clean search. A failed search is retried once with a new process, the pool recovers without restarting the backend, and it closes in order. Also `POST /api/test-stockfish`, the common error format, CORS, the 413 body limit and the request identifier in the logs. Seven new variables in Compose and `.env.example`. Requirements 2.4, approved with the plan. Second round: requirements 2.5 (2026-12-30), with a time limit for the stop (NFR-REL-06): `--timeout-graceful-shutdown 3` in the Dockerfile and in Compose.
