@@ -2,7 +2,7 @@
 
 Requirements specification of CheckMate. It is the single source of truth of the project: what the system must do, under which conditions, with which technology, how it is verified and in which order it is built. Its structure follows ISO/IEC/IEEE 29148, reduced to what a one-person project needs.
 
-**Version 2.5, 2026-12-30.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
+**Version 2.6, 2026-12-30.** Approved by the author. Changes follow [section 18](#18-change-management-and-history).
 
 **Rules of this document.**
 
@@ -275,18 +275,22 @@ MoSCoW says what is cut first if time runs short; the build order is in [section
 
 ### 5.1 Initial phase
 
-Technical spike: the browser, the backend and Stockfish talk to each other. No accounts, no database. The test endpoint is removed in item 14 (FR-PLAY-17).
+Technical spike: the browser, the backend and Stockfish talk to each other. No accounts, no database. The test endpoint and the frontend code of this phase are removed in item 14 (FR-PLAY-17).
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
 | FR-INIT-01 | The backend answers `GET /api/health` with 200 and `{"status":"UP"}`. | Must | 4 |
 | FR-INIT-02 | The backend offers the test endpoint `POST /api/test-stockfish` ([section 7.5](#75-test-endpoint)): it receives a FEN and an optional search time and returns Stockfish's best move. | Must | 6 |
-| FR-INIT-03 | The frontend shows a board on which the user plays against Stockfish from the starting position. | Must | 7 |
+| FR-INIT-03 | The frontend shows a board on which the user plays against Stockfish from the starting position. The user always plays White, shown at the bottom, and moves by dragging. Choosing the colour and moving by clicking origin and destination arrive in item 14 (FR-PLAY-01, FR-PLAY-05). | Must | 7 |
 | FR-INIT-04 | The board accepts only legal moves, checked with `chess.js`. | Must | 7 |
-| FR-INIT-05 | After each user move, the frontend sends the new FEN to the test endpoint and plays the returned move, split into origin, destination and promotion piece for `chess.js`. | Must | 7 |
+| FR-INIT-05 | After each user move, the frontend sends the new FEN to the test endpoint and plays the returned move, split into origin, destination and promotion piece for `chess.js`. The request does not send `movetime`, so the default of the backend applies (TEST-04). | Must | 7 |
 | FR-INIT-06 | After every move the frontend checks with `chess.js` whether the game has ended (checkmate, stalemate, insufficient material, threefold repetition, fifty-move rule). If so, it shows the result and the reason and requests no more moves. | Must | 7 |
-| FR-INIT-07 | If a request fails (400, 503 or no connection), the frontend shows an error, keeps the position and lets the user try again. | Must | 7 |
+| FR-INIT-07 | A request fails if there is no connection or the answer is anything other than a 200 with a legal move: a 400, a 503, any other status, a body that cannot be read, or an illegal or `null` move. The frontend then shows an error, keeps the user's move on the board and accepts no moves; "Try again" repeats the request with the same FEN. | Must | 7 |
 | FR-INIT-08 | `docker compose up` starts the frontend and the backend with Stockfish, and a full game against Stockfish can be played from the browser. | Must | 8 |
+| FR-INIT-09 | When a user's pawn reaches the last rank, the user chooses queen, rook, bishop or knight before the move is made. The user can cancel: the pawn then stays where it was and nothing is sent. | Must | 7 |
+| FR-INIT-10 | While the frontend waits for Stockfish's move, the screen says so and accepts no moves. | Must | 7 |
+| FR-INIT-11 | A "New game" button, available at any moment except while the promotion choice (FR-INIT-09) is open, returns to the starting position without asking for confirmation. The answer to a request that was pending is ignored. | Must | 7 |
+| FR-INIT-12 | This screen is provisional: item 14 replaces it and deletes its code (FR-PLAY-17). Its texts are in English, gathered in a single file. Its styles use the standard Tailwind palette and the default colours and pieces of `react-chessboard`. FR-PREF-05, UI-07 and the design tokens ([section 6.4](#64-design-tokens)) never apply to it, because it is deleted before it would be worth adapting. | Must | 7 |
 
 ### 5.2 Engine service
 
@@ -369,7 +373,7 @@ How the backend runs and talks to engines. It applies to every feature that uses
 | FR-PLAY-14 | A finished player game is stored with: players, bot engine and level, the user's colour, result, reason, trainer flag, calibration flag, moves, dates of start and end. The player sees their finished games, newest first, and opens any of them in review mode. | Must | 14 |
 | FR-PLAY-15 | The user can flip the board. | Could | 14 |
 | FR-PLAY-16 | The user can download a finished game as a PGN file. | Could | 17 |
-| FR-PLAY-17 | When item 14 is done, the test endpoint `POST /api/test-stockfish` is removed; the bot endpoints replace it and keep its FEN validation (TEST-02, TEST-03, TEST-08). | Must | 14 |
+| FR-PLAY-17 | When item 14 is done, the test endpoint `POST /api/test-stockfish` is removed; the bot endpoints replace it and keep its FEN validation (TEST-02, TEST-03, TEST-08). The provisional frontend code of the initial phase (FR-INIT-12) is deleted too: the folder `frontend/src/features/spike/` and the file `frontend/src/api/testStockfish.ts` with its test (`testStockfish.test.ts`). | Must | 14 |
 
 Levels (defaults of FR-PLAY-03):
 
@@ -873,7 +877,7 @@ interface Home { recommendedLevel: LevelId | null; botRatingStatus: User["botRat
 
 ### 7.5 Test endpoint
 
-Temporary endpoint of the initial phase (D-14). It is removed in item 14 (FR-PLAY-17).
+Temporary endpoint of the initial phase (D-14). It is removed in item 14, together with the frontend code that calls it (FR-PLAY-17).
 
 | ID | Requirement | Priority | Item |
 |---|---|---|---|
@@ -1158,7 +1162,7 @@ The options of the server command are not backend properties. The time limit of 
 | `ratelimit.bot-move-per-minute`, `ratelimit.login-per-minute` | `60`, `10` | Rate limits |
 | `pgn.max-bytes`, `pgn.max-plies` | `102400`, `500` | Input limits |
 | `stats.min-moves-per-phase` | `20` | Phase statistics |
-| `VITE_API_URL`, `VITE_WS_URL` (frontend, build time) | `http://localhost:8080`, `ws://localhost:8080` | Backend URLs |
+| `VITE_API_URL`, `VITE_WS_URL` (frontend, build time) | `http://localhost:8080`, `ws://localhost:8080` | Backend URLs; an empty value counts as not set, and the default is used |
 
 ### 11.7 Code organisation
 
@@ -1460,10 +1464,10 @@ Status: ✅ done, ⬜ pending. Build order of the initial phase: 1, 3, 10, 4, 2,
 | 10 | AI workspace: `AGENTS.md`, `CLAUDE.md`, agents and skills | Must | ✅ |
 | **Phase 1: design** | | | |
 | 11 | Design system with Stitch, base components, layout and header | Must | ⬜ |
-| 12 | Internationalisation (Spanish and English), theme, and board and piece styles | Must (board styles Should) | ⬜ |
+| 12 | Internationalisation (Spanish and English), theme, and board and piece styles. Note on the accessibility of the board library ([devlog, item 7](devlog.md#2026-12-30--frontend--plan-item-7), 2026-12-30, "To remember") | Must (board styles Should) | ⬜ |
 | **Phase 2: core** | | | |
 | 13 | Database, Alembic, accounts, guests, rate limits. Notes on the environment that the engine process receives and on a limit of simultaneous searches per IP ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
-| 14 | Play against the bot: levels, player and guest games, history; test endpoint removed. Notes on a limit of simultaneous searches per IP and on the `Allow` header of paths with several methods ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
+| 14 | Play against the bot: levels, player and guest games, history; test endpoint and provisional frontend code of the initial phase removed (FR-PLAY-17). Notes on a limit of simultaneous searches per IP and on the `Allow` header of paths with several methods ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember"), and on the keyboard and the arrows of the board ([devlog, item 7](devlog.md#2026-12-30--frontend--plan-item-7), 2026-12-30, "To remember") | Must | ⬜ |
 | 15 | Ratings and calibration | Must | ⬜ |
 | 16 | Analysis, classification and opening catalogue | Must | ⬜ |
 | 17 | Review mode (players and guests). Note on PGN files with a FEN tag ([devlog, item 6](devlog.md#2026-12-29--backend--plan-item-6), 2026-12-29, "To remember") | Must | ⬜ |
@@ -1550,3 +1554,4 @@ The `docs` agent applies this procedure with the `requirements-change` skill.
 | 2.3 | 2026-12-29 | Changed requirements: FR-ENG-16 and NFR-DEP-02. Stockfish 19 (`sf_19`) fixed as the engine version (section 11.4), with its commit checked in the build (NFR-DEP-02). FR-ENG-16 and `engine.stockfish.path` (section 11.6) say what happens when the path is set or empty, when AVX2 cannot be detected and when the executable does not exist. D-05 updated; no new decision. |
 | 2.4 | 2026-12-29 | Engine pool and API errors, before item 6. New: start of the engine processes (FR-ENG-18, `engine.start-timeout-ms`), limit of the request body (NFR-SEC-16, `api.max-body-bytes`, code `REQUEST_TOO_LARGE`), code `METHOD_NOT_ALLOWED`, and the codes used in `fields` (section 7.2). Changed: what counts as a failed attempt and when a process returns to its pool (FR-ENG-09, with FR-ENG-01 and FR-ENG-04); each move search is a new game (FR-ENG-06, UCI-02); upper limits of the FEN counters (TEST-03); `NOT_FOUND` also for unknown paths, and `MALFORMED_REQUEST` made precise (section 7.2, TEST-06); NFR-SEC-06; the backend on Windows outside Docker (section 2.4); new cases in section 14.2. Decision D-47. |
 | 2.5 | 2026-12-30 | Orderly stop and error format, before closing item 6. New: time limit of the stop (NFR-REL-06), an option of the server command (section 11.6, NFR-DEP-06). Changed: FR-ENG-11 names the processes that do not get `quit`; section 7.2 lists the answers without the common error format. Added the missing references to TEST-08 (FR-PLAY-17, section 7.3) and, in items 13, 14, 17 and 21 of the plan, links to the notes of item 6 in the devlog (section 16). Decision D-48. |
+| 2.6 | 2026-12-30 | Provisional board screen, before item 7. New: promotion choice (FR-INIT-09), waiting for Stockfish (FR-INIT-10), "New game" (FR-INIT-11), and what is provisional in this screen, with its texts and styles (FR-INIT-12). Changed: the user plays White and moves by dragging (FR-INIT-03); the request does not send `movetime` (FR-INIT-05); what counts as a failed request and how it is repeated (FR-INIT-07); item 14 also deletes the provisional frontend code (FR-PLAY-17, sections 5.1, 7.5 and 16); an empty `VITE_API_URL` or `VITE_WS_URL` counts as not set (section 11.6). No decision. |
