@@ -15,6 +15,20 @@ One entry per work session, most recent first. It is the raw material for the th
 
 ---
 
+## 2026-12-30 · Quality · Plan item 8
+**Done:** the closing criterion of the initial phase (section 14.2) holds, so the phase ends with the tag `v0-spike`. It was checked on commit 60f2af1, cloned from GitHub into a temporary folder and built with an empty Docker cache, with no `.env` and no manual steps. No code changed.
+**Checks:**
+- `docker compose up` builds and starts both services, and the health check answers.
+- Every case of the table of section 14.2, with real requests, including the FEN of 101 characters (the same FEN with 100 is accepted).
+- A full game in Chrome with real mouse drags and random legal moves for White: 26 half-moves, checkmate, with the result and the reason on the screen. The board matched the game after every move, and the console had no errors.
+- A broken engine in two ways, a path that does not exist and a program that exits at once: 503 after one retry, health still 200, and the failure in the log. The screen shows the error and keeps the move, and "Try again" continues the game once the engine is back. This 503 had only been tried with mocked answers in item 7.
+
+**Problems:** none in the application. The scripts of the check needed three corrections.
+**Not verified:** Firefox, Safari and a real phone.
+**Decisions:** none.
+**AI:** one session ran the checks without changing anything in the repository, and removed what it had created. The planning chat reviewed the results and closed the item with the author.
+**Next:** the design phase, item 11. Before writing any prompt for Stitch, the author reviews the screens of section 6.2.
+
 ## 2026-12-30 · Frontend · Plan item 7
 **Status:** item 7 is done. The author played a full game in the browser, committed and pushed, and CI is green.
 **Done:** a board in the browser on which a full game can be played against Stockfish, with react-chessboard 5.12.4 and chess.js 1.4.0. `VITE_API_URL` is in Compose and `.env.example`, and `--passWithNoTests` is gone from the `test` script. Requirements 2.6, approved before the code: FR-INIT-03, 05 and 07 changed, FR-INIT-09 to FR-INIT-12 new, and FR-PLAY-17 extended.

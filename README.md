@@ -9,7 +9,7 @@ CheckMate is a web application where you play against bots of every strength, ge
 
 ## Status
 
-Under development, **initial phase**: checking end to end that the browser, the backend and Stockfish talk to each other. The plan and its progress are in [docs/requirements.md](docs/requirements.md#16-implementation-plan).
+Under development. The **initial phase** is complete: the browser, the backend and Stockfish work together from end to end. Next comes the **design phase**. The plan and its progress are in [docs/requirements.md](docs/requirements.md#16-implementation-plan).
 
 ## Features
 
