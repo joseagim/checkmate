@@ -1,6 +1,7 @@
 """Tests of the whole application with the real Stockfish: section 14.2, recovery and shutdown."""
 
 import asyncio
+import json
 import logging
 import os
 import socket
@@ -24,6 +25,9 @@ AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
 MATE = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"
 STALEMATE = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"
 WAIT_S = 60
+DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
+# Well under the 10 s that Docker waits, with room for a loaded machine over the 3 s of the stop.
+STOP_LIMIT_S = 8
 
 
 @asynccontextmanager
@@ -156,18 +160,56 @@ async def test_executable_that_appears_is_used_without_a_restart(tmp_path: Path)
     assert_legal(AFTER_E4, present.status_code, present.json()["bestmove"])
 
 
-@pytest.mark.parametrize("searching", [False, True], ids=["idle", "searching"])
-async def test_server_stopped_with_sigterm_leaves_no_engine(searching: bool) -> None:
-    """FR-ENG-11: `docker compose stop` sends SIGTERM; no Stockfish survives the server."""
+def image_command(port: int) -> list[str]:
+    """Give the `CMD` of the backend image, to run here on a local port."""
+    lines = DOCKERFILE.read_text(encoding="utf-8").splitlines()
+    (command,) = [line.removeprefix("CMD ") for line in lines if line.startswith("CMD ")]
+    program, *options = json.loads(command)
+    assert program == "uvicorn"
+    # The last value of a repeated option is the one that counts.
+    return [sys.executable, "-m", program, *options, "--host", "127.0.0.1", "--port", str(port)]
+
+
+async def send_unfinished_request(port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """Send a request without the end of its body, and keep the connection open."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(
+        f"POST {URL} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+        "Content-Length: 100\r\nExpect: 100-continue\r\n\r\n".encode()
+    )
+    # Uvicorn asks for the body when the application starts to read it: the request is running.
+    assert (await reader.readuntil(b"\r\n\r\n")).startswith(b"HTTP/1.1 100 ")
+    writer.write(b'{"fen": ')
+    await writer.drain()
+    return reader, writer
+
+
+@pytest.mark.parametrize(
+    ("moment", "exit_code"),
+    [
+        pytest.param("idle", 0, id="idle"),
+        pytest.param("searching", 0, id="searching"),
+        pytest.param("unfinished-request", 0, id="unfinished-request"),
+        pytest.param("search-over-the-limit", -9, id="search-over-the-limit"),
+    ],
+)
+async def test_server_stopped_with_sigterm_leaves_no_engine(
+    moment: str, exit_code: int, tmp_path: Path
+) -> None:
+    """NFR-REL-06, FR-ENG-11, NFR-SEC-12: SIGTERM stops the server in time, and its engine.
+
+    The server runs with the options of the image. The exit code of the engine tells how it ended:
+    0 after `quit`, since a kill gives -9 and the server is alive to log it.
+    """
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    server = await asyncio.create_subprocess_exec(
-        sys.executable,
-        *("-m", "uvicorn", "checkmate.main:create_app", "--factory"),
-        *("--host", "127.0.0.1", "--port", str(port)),
-    )
+    # A file, so that the log is still there when the server does not stop.
+    log_path = tmp_path / "server.log"
+    with log_path.open("wb") as log_file:
+        server = await asyncio.create_subprocess_exec(*image_command(port), stderr=log_file)
     body = {"fen": AFTER_E4, "movetime": 100}
+    reader = writer = None
     try:
         async with (
             asyncio.timeout(WAIT_S),
@@ -182,17 +224,40 @@ async def test_server_stopped_with_sigterm_leaves_no_engine(searching: bool) -> 
             assert (await client.post(URL, json=body)).status_code == 200
             (engine,) = await wait_for_engines(server.pid, 1)
             request = None
-            if searching:
-                request = asyncio.create_task(client.post(URL, json={**body, "movetime": 3000}))
+            if moment == "unfinished-request":
+                reader, writer = await send_unfinished_request(port)
+            elif moment != "idle":
+                # The stop gives 3 s: enough for the first search, not for the second.
+                movetime = 2000 if moment == "searching" else 5000
+                request = asyncio.create_task(client.post(URL, json={**body, "movetime": movetime}))
                 await asyncio.sleep(0.5)
             server.terminate()
+            async with asyncio.timeout(STOP_LIMIT_S):
+                await server.wait()
+                while Path(f"/proc/{engine}").exists():  # noqa: ASYNC110, ASYNC240
+                    await asyncio.sleep(0.01)
+            # NFR-REL-06, section 7.2: a cut request gets the plain 500 of Uvicorn.
+            cut = (500, "Internal Server Error")
+            if reader is not None:
+                head, _, content = (await reader.read()).partition(b"\r\n\r\n")
+                # On the raw socket the text comes in one chunk, preceded by its length.
+                chunk = f"{len(cut[1]):x}\r\n{cut[1]}\r\n0\r\n\r\n"
+                assert (int(head.split()[1]), content.decode()) == (cut[0], chunk)
             if request is not None:
                 response = await request
-                assert_legal(AFTER_E4, response.status_code, response.json()["bestmove"])
-            await server.wait()
-            while Path(f"/proc/{engine}").exists():  # noqa: ASYNC110, ASYNC240
-                await asyncio.sleep(0.01)
+                if moment == "searching":
+                    assert_legal(AFTER_E4, response.status_code, response.json()["bestmove"])
+                else:
+                    assert (response.status_code, response.text) == cut
     finally:
+        if writer is not None:
+            writer.close()
         if server.returncode is None:
             server.kill()
             await server.wait()
+        log = log_path.read_text(encoding="utf-8", errors="replace")
+        # pytest shows it only if the test fails.
+        print(log)
+
+    ended = f"Engine process {engine} of pool stockfish-interactive ended with code {exit_code}"
+    assert ended in log

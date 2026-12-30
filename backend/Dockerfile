@@ -62,4 +62,6 @@ ENV PATH="/app/.venv/bin:$PATH" \
 USER checkmate
 EXPOSE 8080
 # One worker: engine pools, games, clocks and rate limits live in memory (NFR-DEP-09).
-CMD ["uvicorn", "checkmate.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+# On stop, requests in progress have 3 s to end, so that an unfinished one does not block it and
+# the engines get quit before Docker kills the container (NFR-REL-06). Also in docker-compose.yml.
+CMD ["uvicorn", "checkmate.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--timeout-graceful-shutdown", "3"]

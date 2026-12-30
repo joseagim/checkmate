@@ -4,6 +4,7 @@ services:
     build: ./backend
     # The image command plus reload, which is only wanted in development.
     # watchfiles is not installed, so Uvicorn polls modification times, which works on Windows mounts.
+    # The time limit of the stop is the one of the image command (NFR-REL-06): change both together.
     command:
       - uvicorn
       - checkmate.main:create_app
@@ -11,6 +12,7 @@ services:
       - --host=0.0.0.0
       - --port=8080
       - --workers=1
+      - --timeout-graceful-shutdown=3
       - --reload
       - --reload-dir=/app/src
     environment:
